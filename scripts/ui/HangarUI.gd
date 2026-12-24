@@ -120,3 +120,7 @@ func _on_rotate_pressed() -> void:
 
 func _on_sortie_pressed() -> void:
 	get_tree().change_scene_to_file("res://scenes/BattleScene.tscn")
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_accept") and not (get_viewport().gui_get_focus_owner() is Button):
+		_on_sortie_pressed()

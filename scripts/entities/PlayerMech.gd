@@ -2,6 +2,7 @@ class_name PlayerMech
 extends CharacterBody2D
 
 ## Player SD Mecha controller for Demo B (45-deg oblique top-down + independent z_height).
+## Uses unified InputManager for KBM, Gamepad, and Touch with A+B hybrid soft-lock aiming.
 
 signal hp_changed(current: int, maximum: int)
 signal energy_changed(current: float, maximum: float)
@@ -10,6 +11,9 @@ signal died
 
 const GRAVITY := 980.0
 const OBLIQUE_Y_SCALE := 0.84
+
+@export var soft_lock_angle_deg: float = 12.0
+@export var soft_lock_range_bonus: float = 40.0
 
 var max_hp: int = 100
 var hp: int = 100
@@ -34,12 +38,7 @@ var knockback_vel: Vector2 = Vector2.ZERO
 var is_hovering: bool = false
 var shield_active: bool = false
 var aim_angle: float = 0.0
-var using_touch_aim: bool = false
-
-# External touch inputs set by TouchControls
-var touch_move_vec: Vector2 = Vector2.ZERO
-var touch_shoot_held: bool = false
-var touch_skill_held: bool = false
+var locked_target: Node2D = null
 
 @onready var visual: MechVisual = $MechVisual
 var _arena: Node = null
@@ -78,11 +77,8 @@ func _physics_process(delta: float) -> void:
 	if visual and visual.hit_flash > 0.0:
 		visual.hit_flash = maxf(0.0, visual.hit_flash - delta * 4.0)
 
-	# 1. Movement input (keyboard + touch)
-	var move_input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	if touch_move_vec.length() > 0.05:
-		move_input = touch_move_vec
-		using_touch_aim = true
+	# 1. Unified movement input from InputManager
+	var move_input := InputManager.move_vector
 
 	# 2. Query floor height from arena (0 = ground, >0 = high platform)
 	if _arena:
@@ -94,15 +90,15 @@ func _physics_process(delta: float) -> void:
 	var grounded := (z_height <= floor_height + 1.5) and vz <= 0.0
 
 	# 3. Dash / Slide
-	if Input.is_action_just_pressed("dash"):
+	if InputManager.is_dash_just_pressed():
 		trigger_dash()
 
 	# 4. Jump
-	if Input.is_action_just_pressed("jump"):
+	if InputManager.is_jump_just_pressed():
 		trigger_jump()
 
 	# 5. Backpack Skill (Hover or Shield)
-	var skill_held := Input.is_action_pressed("skill") or touch_skill_held
+	var skill_held := InputManager.is_skill_held()
 	is_hovering = false
 	shield_active = false
 
@@ -119,7 +115,6 @@ func _physics_process(delta: float) -> void:
 			shield_active = true
 			energy = maxf(0.0, energy - float(pack["energy_drain"]) * 0.55 * delta)
 	else:
-		# Recharge energy (faster on ground)
 		var regen_mult := 1.0 if grounded else 0.25
 		energy = minf(max_energy, energy + float(pack["energy_regen"]) * regen_mult * delta)
 
@@ -165,12 +160,11 @@ func _physics_process(delta: float) -> void:
 		next_pos = _arena.resolve_actor_movement(global_position, next_pos, hit_radius, z_height)
 	global_position = next_pos
 
-	# 8. Aiming & 4-dir facing
-	_update_aim_and_facing(move_input)
+	# 8. Hybrid Aiming & Soft Lock-On + 4-dir facing
+	_update_aim_and_facing(move_input, arm)
 
 	# 9. Shooting (works on ground, platform, and mid-air!)
-	var shoot_held := Input.is_action_pressed("shoot") or touch_shoot_held
-	if shoot_held and fire_timer <= 0.0:
+	if InputManager.is_shoot_held() and fire_timer <= 0.0:
 		_fire_weapon(arm)
 
 	# 10. Sync visual
@@ -184,7 +178,7 @@ func _physics_process(delta: float) -> void:
 			visual.walk_phase += delta * 14.0
 		visual.queue_redraw()
 
-	# Y-sort depth
+	queue_redraw()
 	z_index = int(global_position.y)
 
 func trigger_jump() -> void:
@@ -199,9 +193,7 @@ func trigger_dash() -> void:
 	if is_dead or dash_cooldown_timer > 0.0 or dash_timer > 0.0:
 		return
 	var leg := GameState.get_leg_data()
-	var move_input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	if touch_move_vec.length() > 0.05:
-		move_input = touch_move_vec
+	var move_input := InputManager.move_vector
 	if move_input.length() > 0.1:
 		dash_dir = move_input.normalized()
 	else:
@@ -211,34 +203,68 @@ func trigger_dash() -> void:
 	if leg["id"] == "slide_thruster":
 		invuln_timer = maxf(invuln_timer, 0.22)
 
-func _update_aim_and_facing(move_input: Vector2) -> void:
-	var aim_vec := Vector2.ZERO
-	if not using_touch_aim and not touch_shoot_held:
-		aim_vec = get_global_mouse_position() - (global_position - Vector2(0, z_height * 0.5))
+func _update_aim_and_facing(move_input: Vector2, arm: Dictionary) -> void:
+	var weapon_range := float(arm.get("range", 600.0)) + soft_lock_range_bonus
+	locked_target = null
+
+	var base_aim := Vector2.from_angle(aim_angle)
+	match InputManager.active_device:
+		InputManager.Device.KBM:
+			var mouse_vec := get_global_mouse_position() - (global_position - Vector2(0, z_height * 0.5))
+			if mouse_vec.length() > 1.0:
+				base_aim = mouse_vec.normalized()
+			locked_target = _find_soft_lock_target(base_aim, weapon_range, deg_to_rad(soft_lock_angle_deg))
+		InputManager.Device.GAMEPAD:
+			if InputManager.right_stick_active:
+				base_aim = InputManager.aim_vector.normalized()
+			else:
+				base_aim = InputManager.aim_vector.normalized()
+			locked_target = _find_soft_lock_target(base_aim, weapon_range, deg_to_rad(soft_lock_angle_deg))
+		InputManager.Device.TOUCH:
+			locked_target = _find_nearest_enemy(weapon_range)
+			if locked_target:
+				base_aim = (locked_target.global_position - global_position).normalized()
+			elif move_input.length() > 0.1:
+				base_aim = move_input.normalized()
+
+	if is_instance_valid(locked_target):
+		var to_target := locked_target.global_position - global_position
+		if to_target.length() > 1.0:
+			aim_angle = to_target.angle()
 	else:
-		# Auto-aim nearest enemy for touch/keyboard-only play
-		var nearest := _find_nearest_enemy()
-		if nearest:
-			aim_vec = nearest.global_position - global_position
-		elif move_input.length() > 0.1:
-			aim_vec = move_input
-		else:
-			aim_vec = Vector2.from_angle(aim_angle)
+		aim_angle = base_aim.angle()
 
-	if aim_vec.length() > 1.0:
-		aim_angle = aim_vec.angle()
-
-	# 4-direction facing
-	var dir_ref := aim_vec if aim_vec.length() > 4.0 else move_input
-	if dir_ref.length() > 0.1 and visual:
+	# 4-direction facing follows aim direction (keeps last facing if right stick released)
+	var dir_ref := Vector2.from_angle(aim_angle)
+	if visual and dir_ref.length() > 0.1:
 		if absf(dir_ref.x) >= absf(dir_ref.y):
 			visual.facing = MechVisual.Facing.RIGHT if dir_ref.x >= 0.0 else MechVisual.Facing.LEFT
 		else:
 			visual.facing = MechVisual.Facing.DOWN if dir_ref.y >= 0.0 else MechVisual.Facing.UP
 
-func _find_nearest_enemy() -> Node2D:
+func _find_soft_lock_target(aim_dir: Vector2, max_range: float, max_angle_rad: float) -> Node2D:
 	var best: Node2D = null
-	var best_d := 560.0
+	var best_angle := max_angle_rad
+	var best_dist := max_range
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(e) or e.is_dead:
+			continue
+		var to_e: Vector2 = e.global_position - global_position
+		var dist := to_e.length()
+		if dist > max_range or dist < 1.0:
+			continue
+		var ang := absf(aim_dir.angle_to(to_e.normalized()))
+		if ang <= max_angle_rad:
+			# Priority: closest to crosshair angle > closest to player
+			if ang < best_angle - 0.015 or (absf(ang - best_angle) <= 0.015 and dist < best_dist):
+				best_angle = ang
+				best_dist = dist
+				best = e
+	return best
+
+func _find_nearest_enemy(max_range: float) -> Node2D:
+	var best: Node2D = null
+	var best_d := max_range
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e.is_dead:
 			continue
@@ -275,7 +301,6 @@ func take_damage(amount: int, kb: Vector2 = Vector2.ZERO) -> void:
 		return
 
 	if shield_active and energy > 4.0:
-		# Shield absorbs most damage and drains energy
 		energy = maxf(0.0, energy - float(amount) * 0.9)
 		energy_changed.emit(energy, max_energy)
 		amount = maxi(1, int(round(float(amount) * 0.15)))
@@ -292,6 +317,11 @@ func take_damage(amount: int, kb: Vector2 = Vector2.ZERO) -> void:
 		is_dead = true
 		died.emit()
 
-func _input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
-		using_touch_aim = false
+func _draw() -> void:
+	if is_dead:
+		return
+	# Subtle soft-lock / auto-lock reticle on locked enemy
+	if is_instance_valid(locked_target) and not locked_target.is_dead:
+		var rel := locked_target.global_position - global_position + Vector2(0, -float(locked_target.get("z_height")) - 14.0)
+		var r: float = float(locked_target.get("hit_radius")) + 8.0
+		draw_arc(rel, r, 0, TAU, 20, Color(1.0, 0.85, 0.2, 0.75), 2.0)

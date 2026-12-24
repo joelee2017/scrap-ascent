@@ -2,6 +2,7 @@ class_name TouchControls
 extends Control
 
 ## Virtual Joystick + Action Buttons for mobile & touch testing.
+## Feeds unified InputManager so PlayerMech shares one input path.
 
 var player: PlayerMech = null
 
@@ -35,7 +36,7 @@ func _update_layout() -> void:
 	queue_redraw()
 
 func _input(event: InputEvent) -> void:
-	if not visible or not is_instance_valid(player):
+	if not visible:
 		return
 
 	if event is InputEventScreenTouch:
@@ -45,7 +46,7 @@ func _input(event: InputEvent) -> void:
 				_joy_touch_id = event.index
 				_update_joystick(pos)
 			else:
-				for bname in _btn_rects:
+				for bname: String in _btn_rects:
 					if Rect2(_btn_rects[bname]).has_point(pos):
 						_btn_touch_ids[event.index] = bname
 						_set_action(bname, true)
@@ -54,7 +55,7 @@ func _input(event: InputEvent) -> void:
 			if event.index == _joy_touch_id:
 				_joy_touch_id = -1
 				_joy_knob_pos = _joy_center
-				player.touch_move_vec = Vector2.ZERO
+				InputManager.set_touch_move(Vector2.ZERO)
 				queue_redraw()
 			elif _btn_touch_ids.has(event.index):
 				var bname: String = _btn_touch_ids[event.index]
@@ -70,35 +71,30 @@ func _update_joystick(pos: Vector2) -> void:
 	if diff.length() > _joy_radius:
 		diff = diff.normalized() * _joy_radius
 	_joy_knob_pos = _joy_center + diff
-	if is_instance_valid(player):
-		player.touch_move_vec = diff / _joy_radius
+	InputManager.set_touch_move(diff / _joy_radius)
 	queue_redraw()
 
 func _set_action(bname: String, pressed: bool) -> void:
-	if not is_instance_valid(player):
-		return
 	match bname:
 		"shoot":
-			player.touch_shoot_held = pressed
+			InputManager.set_touch_shoot(pressed)
 		"skill":
-			player.touch_skill_held = pressed
+			InputManager.set_touch_skill(pressed)
 		"jump":
 			if pressed:
-				player.trigger_jump()
+				InputManager.trigger_touch_jump()
 		"dash":
 			if pressed:
-				player.trigger_dash()
+				InputManager.trigger_touch_dash()
 	queue_redraw()
 
 func _draw() -> void:
 	if not visible:
 		return
-	# Joystick base & knob
 	draw_circle(_joy_center, _joy_radius, Color(1, 1, 1, 0.12))
 	draw_arc(_joy_center, _joy_radius, 0, TAU, 32, Color(1, 1, 1, 0.35), 2.5)
 	draw_circle(_joy_knob_pos, 28.0, Color(0.22, 0.74, 0.97, 0.55))
 
-	# Action buttons
 	var labels := {"shoot": "FIRE", "jump": "JUMP", "dash": "DASH", "skill": "SKILL"}
 	var colors := {
 		"shoot": Color(0.94, 0.27, 0.27, 0.45),
@@ -106,7 +102,7 @@ func _draw() -> void:
 		"dash": Color(0.98, 0.45, 0.09, 0.45),
 		"skill": Color(0.23, 0.51, 0.96, 0.45)
 	}
-	for bname in _btn_rects:
+	for bname: String in _btn_rects:
 		var r: Rect2 = _btn_rects[bname]
 		var center := r.get_center()
 		var rad := r.size.x * 0.5

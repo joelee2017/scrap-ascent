@@ -18,7 +18,6 @@ func _ready() -> void:
 	boss_panel.visible = false
 	end_panel.visible = false
 	$Root/TopRight/HangarBtn.text = GameState.tr_key("btn_hangar")
-	$Root/BottomHint.text = GameState.tr_key("controls_hint")
 	$Root/EndPanel/VBox/Buttons/RetryBtn.text = GameState.tr_key("btn_retry")
 	$Root/EndPanel/VBox/Buttons/BackHangarBtn.text = GameState.tr_key("btn_hangar")
 
@@ -27,8 +26,8 @@ func _ready() -> void:
 	$Root/EndPanel/VBox/Buttons/RetryBtn.pressed.connect(_retry)
 	$Root/EndPanel/VBox/Buttons/BackHangarBtn.pressed.connect(_go_hangar)
 
-	var is_touch := DisplayServer.is_touchscreen_available() or GameState.force_touch_ui
-	touch_controls.visible = is_touch
+	InputManager.device_changed.connect(_on_device_changed)
+	_on_device_changed(InputManager.active_device)
 
 	var arena := get_tree().get_first_node_in_group("arena")
 	var player := get_tree().get_first_node_in_group("player")
@@ -91,9 +90,20 @@ func _on_defeat() -> void:
 	end_title.modulate = Color("#ef4444")
 	end_panel.visible = true
 
+func _on_device_changed(dev: InputManager.Device) -> void:
+	match dev:
+		InputManager.Device.KBM:
+			$Root/BottomHint.text = GameState.tr_key("controls_hint_kbm")
+		InputManager.Device.GAMEPAD:
+			$Root/BottomHint.text = GameState.tr_key("controls_hint_gamepad")
+		InputManager.Device.TOUCH:
+			$Root/BottomHint.text = GameState.tr_key("controls_hint_touch")
+	touch_controls.visible = (dev == InputManager.Device.TOUCH) or GameState.force_touch_ui
+
 func _toggle_touch() -> void:
 	GameState.force_touch_ui = not GameState.force_touch_ui
-	touch_controls.visible = GameState.force_touch_ui
+	InputManager.active_device = InputManager.Device.TOUCH if GameState.force_touch_ui else InputManager.Device.KBM
+	_on_device_changed(InputManager.active_device)
 
 func _retry() -> void:
 	get_tree().reload_current_scene()

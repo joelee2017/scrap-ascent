@@ -39,7 +39,10 @@ const STRINGS := {
 		"hud_ground": "高度：地面 (L0)",
 		"hud_platform": "高度：高台 (L1)",
 		"hud_air": "高度：空中",
-		"controls_hint": "WASD移動 | 滑鼠瞄準/左鍵射擊 | Space跳躍 | Shift衝刺滑行 | E/右鍵背包技",
+		"controls_hint": "WASD移動 | 滑鼠瞄準/左鍵射擊(軟鎖定) | Space跳躍 | Shift衝刺 | E/右鍵技能",
+		"controls_hint_kbm": "WASD移動 | 滑鼠瞄準/左鍵射擊(軟鎖定) | Space跳躍 | Shift衝刺 | E/右鍵技能",
+		"controls_hint_gamepad": "左搖桿移動 | 右搖桿瞄準/RT射擊(軟鎖定) | A跳躍 | B/LB衝刺 | RB/LT技能",
+		"controls_hint_touch": "左搖桿移動 | 自動鎖定最近敵人 | 右側四鈕：射擊/跳躍/衝刺/技能",
 		"wave_clear": "區域掃蕩完成！",
 		"mech_down": "機體受損過重！",
 		"boss_name": "重型掠奪者機甲 [小 BOSS]"
@@ -69,7 +72,10 @@ const STRINGS := {
 		"hud_ground": "ALT: GROUND (L0)",
 		"hud_platform": "ALT: PLATFORM (L1)",
 		"hud_air": "ALT: AIRBORNE",
-		"controls_hint": "WASD Move | Mouse Aim/LMB Shoot | Space Jump | Shift Slide | E/RMB Skill",
+		"controls_hint": "WASD Move | Mouse Aim/LMB Shoot (Soft Lock) | Space Jump | Shift Slide | E/RMB Skill",
+		"controls_hint_kbm": "WASD Move | Mouse Aim/LMB Shoot (Soft Lock) | Space Jump | Shift Slide | E/RMB Skill",
+		"controls_hint_gamepad": "L-Stick Move | R-Stick Aim/RT Shoot (Soft Lock) | A Jump | B/LB Dash | RB/LT Skill",
+		"controls_hint_touch": "L-Stick Move | Auto-Lock Nearest Enemy | Right Buttons: Fire/Jump/Dash/Skill",
 		"wave_clear": "SECTOR CLEARED!",
 		"mech_down": "MECH CRITICAL!",
 		"boss_name": "HEAVY RAIDER MECH [MINI-BOSS]"

@@ -38,6 +38,7 @@ func _physics_process(delta: float) -> void:
 
 	if gravity != 0.0:
 		vz -= gravity * delta
+	if vz != 0.0 or gravity != 0.0:
 		z_height = maxf(0.0, z_height + vz * delta)
 
 	if traveled >= max_range or (_arena and not _arena.is_inside_arena(global_position)):

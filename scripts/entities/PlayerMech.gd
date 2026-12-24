@@ -253,7 +253,11 @@ func _find_soft_lock_target(aim_dir: Vector2, max_range: float, max_angle_rad: f
 		var dist := to_e.length()
 		if dist > max_range or dist < 1.0:
 			continue
-		var ang := absf(aim_dir.angle_to(to_e.normalized()))
+		var ang_ground := absf(aim_dir.angle_to(to_e.normalized()))
+		var e_z: float = float(e.get("z_height"))
+		var to_visual: Vector2 = (e.global_position + Vector2(0, -e_z)) - (global_position + Vector2(0, -z_height * 0.5))
+		var ang_visual := absf(aim_dir.angle_to(to_visual.normalized())) if to_visual.length() > 1.0 else ang_ground
+		var ang := minf(ang_ground, ang_visual)
 		if ang <= max_angle_rad:
 			# Priority: closest to crosshair angle > closest to player
 			if ang < best_angle - 0.015 or (absf(ang - best_angle) <= 0.015 and dist < best_dist):
@@ -285,6 +289,13 @@ func _fire_weapon(arm: Dictionary) -> void:
 	var col: Color = arm["color_accent"]
 
 	var spawn_pos := global_position + Vector2.from_angle(aim_angle) * 18.0
+	var spawn_z := z_height + 14.0
+	var target_vz := 0.0
+	if is_instance_valid(locked_target):
+		var target_z := float(locked_target.get("z_height")) + 14.0
+		var dist := maxf(24.0, global_position.distance_to(locked_target.global_position))
+		target_vz = (target_z - spawn_z) / (dist / spd)
+
 	for i in range(pellets):
 		var offset := 0.0
 		if pellets > 1:
@@ -293,7 +304,8 @@ func _fire_weapon(arm: Dictionary) -> void:
 			offset = randf_range(-spread * 0.5, spread * 0.5)
 		var proj := Projectile.new()
 		var dir := Vector2.from_angle(aim_angle + offset)
-		proj.setup(spawn_pos, z_height + 14.0, dir * spd, dmg, true, col, rng, kb)
+		proj.setup(spawn_pos, spawn_z, dir * spd, dmg, true, col, rng, kb)
+		proj.vz = target_vz
 		get_parent().add_child(proj)
 
 func take_damage(amount: int, kb: Vector2 = Vector2.ZERO) -> void:

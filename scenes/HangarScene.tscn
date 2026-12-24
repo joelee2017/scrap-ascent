@@ -1,0 +1,189 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/HangarUI.gd" id="1_hangar"]
+[ext_resource type="Script" path="res://scripts/entities/MechVisual.gd" id="2_mech"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
+bg_color = Color(0.09, 0.11, 0.15, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+bg_color = Color(0.13, 0.16, 0.22, 0.92)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 14.0
+content_margin_top = 14.0
+content_margin_right = 14.0
+content_margin_bottom = 14.0
+
+[node name="HangarScene" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_hangar")
+
+[node name="Background" type="Panel" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_bg")
+
+[node name="MainLayout" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = 18.0
+offset_right = -24.0
+offset_bottom = -18.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 14
+
+[node name="TopBar" type="VBoxContainer" parent="MainLayout"]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="MainLayout/TopBar"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "SCRAP ASCENT // HANGAR"
+
+[node name="SubtitleLabel" type="Label" parent="MainLayout/TopBar"]
+layout_mode = 2
+modulate = Color(0.65, 0.72, 0.82, 1)
+theme_override_font_sizes/font_size = 14
+text = "Demo B"
+
+[node name="HSeparator" type="HSeparator" parent="MainLayout"]
+layout_mode = 2
+
+[node name="Body" type="HBoxContainer" parent="MainLayout"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 24
+
+[node name="LeftPanel" type="VBoxContainer" parent="MainLayout/Body"]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="ArmSlot" type="VBoxContainer" parent="MainLayout/Body/LeftPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Label" type="Label" parent="MainLayout/Body/LeftPanel/ArmSlot"]
+layout_mode = 2
+modulate = Color(0.98, 0.75, 0.15, 1)
+text = "ARM"
+
+[node name="RifleBtn" type="Button" parent="MainLayout/Body/LeftPanel/ArmSlot"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+text = "Rifle"
+
+[node name="ShotgunBtn" type="Button" parent="MainLayout/Body/LeftPanel/ArmSlot"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+text = "Shotgun"
+
+[node name="LegSlot" type="VBoxContainer" parent="MainLayout/Body/LeftPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Label" type="Label" parent="MainLayout/Body/LeftPanel/LegSlot"]
+layout_mode = 2
+modulate = Color(0.98, 0.75, 0.15, 1)
+text = "LEG"
+
+[node name="JumpBtn" type="Button" parent="MainLayout/Body/LeftPanel/LegSlot"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+text = "Jump"
+
+[node name="SlideBtn" type="Button" parent="MainLayout/Body/LeftPanel/LegSlot"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+text = "Slide"
+
+[node name="PackSlot" type="VBoxContainer" parent="MainLayout/Body/LeftPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Label" type="Label" parent="MainLayout/Body/LeftPanel/PackSlot"]
+layout_mode = 2
+modulate = Color(0.98, 0.75, 0.15, 1)
+text = "BACKPACK"
+
+[node name="ShieldBtn" type="Button" parent="MainLayout/Body/LeftPanel/PackSlot"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+text = "Shield"
+
+[node name="HoverBtn" type="Button" parent="MainLayout/Body/LeftPanel/PackSlot"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+text = "Hover"
+
+[node name="CenterPanel" type="VBoxContainer" parent="MainLayout/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 1
+theme_override_constants/separation = 12
+
+[node name="PreviewStage" type="PanelContainer" parent="MainLayout/Body/CenterPanel"]
+custom_minimum_size = Vector2(360, 340)
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="CenterAnchor" type="Control" parent="MainLayout/Body/CenterPanel/PreviewStage"]
+layout_mode = 2
+
+[node name="MechVisual" type="Node2D" parent="MainLayout/Body/CenterPanel/PreviewStage/CenterAnchor"]
+position = Vector2(210, 210)
+script = ExtResource("2_mech")
+
+[node name="RotateBtn" type="Button" parent="MainLayout/Body/CenterPanel"]
+custom_minimum_size = Vector2(180, 38)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Rotate Preview"
+
+[node name="PartDescLabel" type="Label" parent="MainLayout/Body/CenterPanel"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+horizontal_alignment = 1
+autowrap_mode = 2
+modulate = Color(0.82, 0.88, 0.96, 1)
+text = "點選左側零件即時預覽與比較數值。"
+
+[node name="RightPanel" type="VBoxContainer" parent="MainLayout/Body"]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="StatsTitle" type="Label" parent="MainLayout/Body/RightPanel"]
+layout_mode = 2
+modulate = Color(0.38, 0.74, 0.98, 1)
+theme_override_font_sizes/font_size = 18
+text = "機體性能對照 (STATS)"
+
+[node name="StatsBox" type="VBoxContainer" parent="MainLayout/Body/RightPanel"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="SortieBtn" type="Button" parent="MainLayout/Body/RightPanel"]
+custom_minimum_size = Vector2(0, 58)
+layout_mode = 2
+modulate = Color(0.98, 0.75, 0.15, 1)
+theme_override_font_sizes/font_size = 20
+text = "SORTIE"

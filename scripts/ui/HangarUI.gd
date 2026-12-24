@@ -1,0 +1,122 @@
+extends Control
+
+## Simplified Hangar UI for Demo B: 3 slots x 2 parts, live 4-dir MechVisual preview, and stat comparison.
+
+@onready var preview_mech: MechVisual = $MainLayout/Body/CenterPanel/PreviewStage/CenterAnchor/MechVisual
+@onready var desc_label: Label = $MainLayout/Body/CenterPanel/PartDescLabel
+@onready var stats_container: VBoxContainer = $MainLayout/Body/RightPanel/StatsBox
+
+var _part_buttons: Dictionary = {}
+var _preview_facing_idx: int = 0
+var _facings := [
+	MechVisual.Facing.DOWN,
+	MechVisual.Facing.RIGHT,
+	MechVisual.Facing.UP,
+	MechVisual.Facing.LEFT
+]
+
+func _ready() -> void:
+	$MainLayout/TopBar/TitleLabel.text = GameState.tr_key("game_title")
+	$MainLayout/TopBar/SubtitleLabel.text = GameState.tr_key("hangar_subtitle")
+	$MainLayout/Body/CenterPanel/RotateBtn.text = GameState.tr_key("btn_rotate")
+	$MainLayout/Body/RightPanel/SortieBtn.text = GameState.tr_key("btn_sortie")
+
+	_bind_slot_buttons("arm", [
+		[$MainLayout/Body/LeftPanel/ArmSlot/RifleBtn, "rifle"],
+		[$MainLayout/Body/LeftPanel/ArmSlot/ShotgunBtn, "shotgun"]
+	])
+	_bind_slot_buttons("leg", [
+		[$MainLayout/Body/LeftPanel/LegSlot/JumpBtn, "standard_jump"],
+		[$MainLayout/Body/LeftPanel/LegSlot/SlideBtn, "slide_thruster"]
+	])
+	_bind_slot_buttons("backpack", [
+		[$MainLayout/Body/LeftPanel/PackSlot/ShieldBtn, "shield"],
+		[$MainLayout/Body/LeftPanel/PackSlot/HoverBtn, "jet_hover"]
+	])
+
+	$MainLayout/Body/LeftPanel/ArmSlot/Label.text = GameState.tr_key("slot_arm")
+	$MainLayout/Body/LeftPanel/LegSlot/Label.text = GameState.tr_key("slot_leg")
+	$MainLayout/Body/LeftPanel/PackSlot/Label.text = GameState.tr_key("slot_backpack")
+
+	$MainLayout/Body/CenterPanel/RotateBtn.pressed.connect(_on_rotate_pressed)
+	$MainLayout/Body/RightPanel/SortieBtn.pressed.connect(_on_sortie_pressed)
+	GameState.loadout_changed.connect(_refresh_ui)
+
+	preview_mech.visual_scale = 2.6
+	_refresh_ui()
+
+func _bind_slot_buttons(slot: String, pairs: Array) -> void:
+	for pair in pairs:
+		var btn: Button = pair[0]
+		var part_id: String = pair[1]
+		var data: Dictionary
+		if slot == "arm":
+			data = PartData.get_arm(part_id)
+		elif slot == "leg":
+			data = PartData.get_leg(part_id)
+		else:
+			data = PartData.get_backpack(part_id)
+		btn.text = GameState.tr_key(data["name_key"])
+		btn.pressed.connect(func():
+			GameState.set_part(slot, part_id)
+			desc_label.text = GameState.tr_key(data["desc_key"])
+		)
+		_part_buttons["%s_%s" % [slot, part_id]] = btn
+
+func _refresh_ui() -> void:
+	preview_mech.sync_from_gamestate()
+	preview_mech.facing = _facings[_preview_facing_idx]
+	preview_mech.is_hovering = (GameState.equipped["backpack"] == "jet_hover")
+	preview_mech.shield_active = (GameState.equipped["backpack"] == "shield")
+
+	for key: String in _part_buttons:
+		var btn: Button = _part_buttons[key]
+		var parts := key.split("_", false, 1)
+		var slot := parts[0]
+		var pid := parts[1]
+		var selected: bool = (GameState.equipped[slot] == pid)
+		btn.modulate = Color("#fbbf24") if selected else Color("#cbd5e1")
+
+	_update_stats_panel()
+
+func _update_stats_panel() -> void:
+	for child in stats_container.get_children():
+		child.queue_free()
+
+	var arm := GameState.get_arm_data()
+	var leg := GameState.get_leg_data()
+	var pack := GameState.get_backpack_data()
+	var max_hp := GameState.get_max_hp()
+
+	var rows := [
+		["耐久 (HP)", float(max_hp), 160.0, Color("#22c55e")],
+		["移動速度", float(leg["move_speed"]), 320.0, Color("#38bdf8")],
+		["跳躍高度", float(leg["jump_velocity"]), 400.0, Color("#a855f7")],
+		["滑行衝刺", float(leg["dash_speed"]), 720.0, Color("#f97316")],
+		["武器火力", float(arm["stats_preview"]["firepower"]), 100.0, Color("#ef4444")],
+		["武器射程", float(arm["stats_preview"]["range"]), 100.0, Color("#eab308")],
+		["背包防護", float(pack["stats_preview"]["defense"]), 100.0, Color("#60a5fa")],
+		["空中機動", float(pack["stats_preview"]["mobility"]), 100.0, Color("#fbbf24")]
+	]
+
+	for r in rows:
+		var hbox := HBoxContainer.new()
+		var lbl := Label.new()
+		lbl.text = "%s: %d" % [r[0], int(r[1])]
+		lbl.custom_minimum_size = Vector2(130, 0)
+		var bar := ProgressBar.new()
+		bar.max_value = r[2]
+		bar.value = r[1]
+		bar.show_percentage = false
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.modulate = r[3]
+		hbox.add_child(lbl)
+		hbox.add_child(bar)
+		stats_container.add_child(hbox)
+
+func _on_rotate_pressed() -> void:
+	_preview_facing_idx = (_preview_facing_idx + 1) % _facings.size()
+	preview_mech.facing = _facings[_preview_facing_idx]
+
+func _on_sortie_pressed() -> void:
+	get_tree().change_scene_to_file("res://scenes/BattleScene.tscn")

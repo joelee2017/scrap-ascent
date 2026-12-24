@@ -1,0 +1,15 @@
+# Godot 4+
+.godot/
+
+# Exported builds
+build/
+export/
+*.pck
+*.wasm
+*.js
+*.html
+!docs/**
+
+# OS
+.DS_Store
+Thumbs.db

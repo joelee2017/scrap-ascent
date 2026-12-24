@@ -1,0 +1,102 @@
+extends CanvasLayer
+
+## Battle HUD: HP, Energy, Height Layer indicator, Wave & Boss HP, Touch UI toggle, and End overlay.
+
+@onready var hp_bar: ProgressBar = $Root/TopLeft/HPBar
+@onready var hp_label: Label = $Root/TopLeft/HPLabel
+@onready var energy_bar: ProgressBar = $Root/TopLeft/EnergyBar
+@onready var alt_label: Label = $Root/TopLeft/AltLabel
+@onready var wave_label: Label = $Root/TopCenter/WaveLabel
+@onready var boss_panel: VBoxContainer = $Root/TopCenter/BossPanel
+@onready var boss_bar: ProgressBar = $Root/TopCenter/BossPanel/BossBar
+@onready var boss_label: Label = $Root/TopCenter/BossPanel/BossLabel
+@onready var touch_controls: TouchControls = $Root/TouchControls
+@onready var end_panel: PanelContainer = $Root/EndPanel
+@onready var end_title: Label = $Root/EndPanel/VBox/EndTitle
+
+func _ready() -> void:
+	boss_panel.visible = false
+	end_panel.visible = false
+	$Root/TopRight/HangarBtn.text = GameState.tr_key("btn_hangar")
+	$Root/BottomHint.text = GameState.tr_key("controls_hint")
+	$Root/EndPanel/VBox/Buttons/RetryBtn.text = GameState.tr_key("btn_retry")
+	$Root/EndPanel/VBox/Buttons/BackHangarBtn.text = GameState.tr_key("btn_hangar")
+
+	$Root/TopRight/HangarBtn.pressed.connect(_go_hangar)
+	$Root/TopRight/TouchToggleBtn.pressed.connect(_toggle_touch)
+	$Root/EndPanel/VBox/Buttons/RetryBtn.pressed.connect(_retry)
+	$Root/EndPanel/VBox/Buttons/BackHangarBtn.pressed.connect(_go_hangar)
+
+	var is_touch := DisplayServer.is_touchscreen_available() or GameState.force_touch_ui
+	touch_controls.visible = is_touch
+
+	var arena := get_tree().get_first_node_in_group("arena")
+	var player := get_tree().get_first_node_in_group("player")
+	if player:
+		touch_controls.player = player
+		player.hp_changed.connect(_on_hp_changed)
+		player.energy_changed.connect(_on_energy_changed)
+		player.height_layer_changed.connect(_on_height_changed)
+		_on_hp_changed(player.hp, player.max_hp)
+		_on_energy_changed(player.energy, player.max_energy)
+
+	if arena:
+		arena.wave_changed.connect(_on_wave_changed)
+		arena.boss_spawned.connect(_on_boss_spawned)
+		arena.victory.connect(_on_victory)
+		arena.defeat.connect(_on_defeat)
+
+func _on_hp_changed(cur: int, mx: int) -> void:
+	hp_bar.max_value = mx
+	hp_bar.value = cur
+	hp_label.text = "HP: %d / %d" % [cur, mx]
+
+func _on_energy_changed(cur: float, mx: float) -> void:
+	energy_bar.max_value = mx
+	energy_bar.value = cur
+
+func _on_height_changed(layer: int, airborne: bool) -> void:
+	if airborne:
+		alt_label.text = GameState.tr_key("hud_air")
+		alt_label.modulate = Color("#fbbf24")
+	elif layer >= 1:
+		alt_label.text = GameState.tr_key("hud_platform")
+		alt_label.modulate = Color("#38bdf8")
+	else:
+		alt_label.text = GameState.tr_key("hud_ground")
+		alt_label.modulate = Color("#94a3b8")
+
+func _on_wave_changed(w: int, total: int) -> void:
+	wave_label.text = "WAVE %d / %d" % [w, total]
+
+func _on_boss_spawned(boss: EnemyBase) -> void:
+	boss_panel.visible = true
+	boss_label.text = GameState.tr_key("boss_name")
+	boss_bar.max_value = boss.max_hp
+	boss_bar.value = boss.hp
+	boss.boss_hp_changed.connect(func(c: int, m: int):
+		boss_bar.max_value = m
+		boss_bar.value = c
+		if c <= 0:
+			boss_panel.visible = false
+	)
+
+func _on_victory() -> void:
+	end_title.text = GameState.tr_key("wave_clear")
+	end_title.modulate = Color("#22c55e")
+	end_panel.visible = true
+
+func _on_defeat() -> void:
+	end_title.text = GameState.tr_key("mech_down")
+	end_title.modulate = Color("#ef4444")
+	end_panel.visible = true
+
+func _toggle_touch() -> void:
+	GameState.force_touch_ui = not GameState.force_touch_ui
+	touch_controls.visible = GameState.force_touch_ui
+
+func _retry() -> void:
+	get_tree().reload_current_scene()
+
+func _go_hangar() -> void:
+	get_tree().change_scene_to_file("res://scenes/HangarScene.tscn")

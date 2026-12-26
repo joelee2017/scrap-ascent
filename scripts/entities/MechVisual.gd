@@ -105,9 +105,9 @@ func _process(delta: float) -> void:
 		_squash = Vector2(1.18, 0.82)  # Landing squash
 	_was_jumping = is_jumping
 
-	if hit_flash > 0.2:
-		target_squash = Vector2(1.10, 0.90)
-		target_tilt = -0.16 * flip_x
+	if hit_flash > 0.35:
+		target_squash = Vector2(1.08, 0.92)
+		target_tilt = -0.14 * flip_x
 	elif is_hovering:
 		target_bob = sin(Time.get_ticks_msec() * 0.008) * 4.5
 		target_tilt = 0.08 * flip_x if is_moving else 0.0
@@ -178,7 +178,8 @@ func _draw() -> void:
 		var frame_count := maxi(1, int(tex.get_width() / FRAME_SIZE))
 		var frame_idx := int(_anim_time) % frame_count
 		var src_rect := Rect2(frame_idx * FRAME_SIZE, 0, FRAME_SIZE, FRAME_SIZE)
-		var tint := Color(1.0, 0.88, 0.88, 1.0) if hit_flash > 0.0 else Color.WHITE
+		# Keep original colors (no red tint); brief 0.07s bright white flash on hit
+		var tint := Color(1.45, 1.45, 1.45, 1.0) if hit_flash > 0.0 else Color.WHITE
 		if facing == Facing.UP:
 			tint = tint.darkened(0.12)
 		draw_texture_rect_region(tex, dest_rect, src_rect, tint)
@@ -195,15 +196,17 @@ func _draw() -> void:
 	if arm_id == "shotgun":
 		_draw_shotgun_arm_layer(local_origin, s, 1.0)
 
-	# Active Shield Bubble Aura
+	# Active Shield Bubble Aura (semi-transparent <= 1.2x mech, thin outline)
 	if shield_active:
-		var pulse := 0.55 + 0.25 * sin(Time.get_ticks_msec() * 0.01)
-		draw_circle(local_origin + Vector2(0, -30 * s), 38 * s, Color(0.25, 0.65, 1.0, 0.22))
-		draw_arc(local_origin + Vector2(0, -30 * s), 38 * s, 0, TAU, 32, Color(0.45, 0.85, 1.0, pulse), 2.5)
+		var pulse := 0.40 + 0.15 * sin(Time.get_ticks_msec() * 0.01)
+		draw_circle(local_origin + Vector2(0, -30 * s), 34 * s, Color(0.25, 0.65, 1.0, 0.16))
+		draw_arc(local_origin + Vector2(0, -30 * s), 34 * s, 0, TAU, 28, Color(0.55, 0.88, 1.0, pulse), 1.5)
 
-	# Hit Flash Overlay
+	# Brief Hit Flash Ring (0.07s, <= 1.2x mech, alpha 0.15-0.25 + thin outline)
 	if hit_flash > 0.0:
-		draw_circle(local_origin + Vector2(0, -30 * s), 28 * s, Color(1, 1, 1, minf(hit_flash * 0.65, 0.65)))
+		var ring_r := 26.0 * s
+		draw_circle(local_origin + Vector2(0, -30 * s), ring_r, Color(1.0, 1.0, 1.0, 0.18 * hit_flash))
+		draw_arc(local_origin + Vector2(0, -30 * s), ring_r, 0, TAU, 24, Color(1.0, 1.0, 1.0, 0.55 * hit_flash), 1.5)
 
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

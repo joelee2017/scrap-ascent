@@ -81,7 +81,7 @@ func _physics_process(delta: float) -> void:
 	invuln_timer = maxf(0.0, invuln_timer - delta)
 	knockback_vel = knockback_vel.move_toward(Vector2.ZERO, 900.0 * delta)
 	if visual and visual.hit_flash > 0.0:
-		visual.hit_flash = maxf(0.0, visual.hit_flash - delta * 4.0)
+		visual.hit_flash = maxf(0.0, visual.hit_flash - delta / 0.07)
 
 	# 1. Unified movement input from InputManager
 	var move_input := InputManager.move_vector

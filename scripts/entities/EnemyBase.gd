@@ -78,7 +78,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_ai_timer += delta
-	_hit_flash = maxf(0.0, _hit_flash - delta * 4.5)
+	_hit_flash = maxf(0.0, _hit_flash - delta / 0.07)
 	_knockback_vel = _knockback_vel.move_toward(Vector2.ZERO, 750.0 * delta)
 
 	_update_shockwaves(delta)
@@ -333,9 +333,10 @@ func _draw() -> void:
 				var ring_col := Color(1, 0.5, 0.1, 0.8) if _boss_pattern == 0 else Color(1, 0.2, 0.3, 0.8)
 				draw_arc(body_pos + Vector2(0, -20), 46.0, 0, TAU, 28, ring_col, 3.0)
 
-	# Hit flash
+	# Hit flash (subtle 0.07s semi-transparent flash + thin outline)
 	if _hit_flash > 0.0:
-		draw_circle(body_pos + Vector2(0, -16), hit_radius, Color(1, 1, 1, minf(_hit_flash * 0.7, 0.7)))
+		draw_circle(body_pos + Vector2(0, -16), hit_radius * 1.05, Color(1, 1, 1, 0.22 * _hit_flash))
+		draw_arc(body_pos + Vector2(0, -16), hit_radius * 1.05, 0, TAU, 20, Color(1, 1, 1, 0.5 * _hit_flash), 1.5)
 
 	# HP Bar (for non-boss enemies)
 	if enemy_type != Type.BOSS_HEAVY_MECH and hp < max_hp:

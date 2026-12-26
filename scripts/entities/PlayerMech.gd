@@ -12,8 +12,13 @@ signal died
 const GRAVITY := 980.0
 const OBLIQUE_Y_SCALE := 0.84
 
-@export var soft_lock_angle_deg: float = 12.0
+@export var soft_lock_angle_kbm_deg: float = 12.0
+@export var soft_lock_angle_gamepad_deg: float = 22.0
 @export var soft_lock_range_bonus: float = 40.0
+@export var aim_lerp_kbm: float = 30.0
+@export var aim_lerp_gamepad_min: float = 5.5
+@export var aim_lerp_gamepad_max: float = 22.0
+@export var hover_resume_energy: float = 20.0
 
 var max_hp: int = 100
 var hp: int = 100
@@ -36,6 +41,7 @@ var invuln_timer: float = 0.0
 var knockback_vel: Vector2 = Vector2.ZERO
 
 var is_hovering: bool = false
+var _hover_locked: bool = false
 var shield_active: bool = false
 var aim_angle: float = 0.0
 var locked_target: Node2D = null
@@ -89,34 +95,42 @@ func _physics_process(delta: float) -> void:
 
 	var grounded := (z_height <= floor_height + 1.5) and vz <= 0.0
 
-	# 3. Dash / Slide
-	if InputManager.is_dash_just_pressed():
-		trigger_dash()
-
-	# 4. Jump
-	if InputManager.is_jump_just_pressed():
+	# 3. Jump (prioritized over Dash if both pressed on the same frame)
+	var jump_pressed := InputManager.is_jump_just_pressed()
+	if jump_pressed:
 		trigger_jump()
 
-	# 5. Backpack Skill (Hover or Shield)
+	# 4. Dash / Slide (ground-focused so mid-air jump adjustments aren't hijacked)
+	if InputManager.is_dash_just_pressed() and not jump_pressed and z_height <= floor_height + 10.0:
+		trigger_dash()
+
+	# 5. Backpack Skill (Hover or Shield) with hysteresis to prevent empty-tank stutter
 	var skill_held := InputManager.is_skill_held()
 	is_hovering = false
 	shield_active = false
 
-	if skill_held and energy > 2.0:
-		if pack["skill_type"] == "hover":
+	if _hover_locked and energy >= hover_resume_energy:
+		_hover_locked = false
+
+	if skill_held and energy > 0.5:
+		if pack["skill_type"] == "hover" and not _hover_locked:
 			is_hovering = true
 			energy = maxf(0.0, energy - float(pack["energy_drain"]) * delta)
+			if energy <= 0.5:
+				_hover_locked = true
 			var target_alt := maxf(floor_height + float(pack["hover_altitude"]), float(pack["hover_altitude"]))
 			if z_height < target_alt:
-				vz = lerpf(vz, 240.0, 10.0 * delta)
+				vz = lerpf(vz, 250.0, 10.0 * delta)
 			else:
 				vz = lerpf(vz, 0.0, 12.0 * delta)
 		elif pack["skill_type"] == "shield":
 			shield_active = true
 			energy = maxf(0.0, energy - float(pack["energy_drain"]) * 0.55 * delta)
 	else:
-		var regen_mult := 1.0 if grounded else 0.25
+		var regen_mult := 1.0 if grounded else 0.20
 		energy = minf(max_energy, energy + float(pack["energy_regen"]) * regen_mult * delta)
+		if grounded and not skill_held and energy >= hover_resume_energy:
+			_hover_locked = false
 
 	energy_changed.emit(energy, max_energy)
 
@@ -161,7 +175,7 @@ func _physics_process(delta: float) -> void:
 	global_position = next_pos
 
 	# 8. Hybrid Aiming & Soft Lock-On + 4-dir facing
-	_update_aim_and_facing(move_input, arm)
+	_update_aim_and_facing(move_input, arm, delta)
 
 	# 9. Shooting (works on ground, platform, and mid-air!)
 	if InputManager.is_shoot_held() and fire_timer <= 0.0:
@@ -203,23 +217,25 @@ func trigger_dash() -> void:
 	if leg["id"] == "slide_thruster":
 		invuln_timer = maxf(invuln_timer, 0.22)
 
-func _update_aim_and_facing(move_input: Vector2, arm: Dictionary) -> void:
+func _update_aim_and_facing(move_input: Vector2, arm: Dictionary, delta: float) -> void:
 	var weapon_range := float(arm.get("range", 600.0)) + soft_lock_range_bonus
 	locked_target = null
 
 	var base_aim := Vector2.from_angle(aim_angle)
+	var lerp_speed := aim_lerp_kbm
 	match InputManager.active_device:
 		InputManager.Device.KBM:
 			var mouse_vec := get_global_mouse_position() - (global_position - Vector2(0, z_height * 0.5))
 			if mouse_vec.length() > 1.0:
 				base_aim = mouse_vec.normalized()
-			locked_target = _find_soft_lock_target(base_aim, weapon_range, deg_to_rad(soft_lock_angle_deg))
+			locked_target = _find_soft_lock_target(base_aim, weapon_range, deg_to_rad(soft_lock_angle_kbm_deg))
 		InputManager.Device.GAMEPAD:
 			if InputManager.right_stick_active:
 				base_aim = InputManager.aim_vector.normalized()
+				lerp_speed = lerpf(aim_lerp_gamepad_min, aim_lerp_gamepad_max, InputManager.aim_magnitude)
 			else:
-				base_aim = InputManager.aim_vector.normalized()
-			locked_target = _find_soft_lock_target(base_aim, weapon_range, deg_to_rad(soft_lock_angle_deg))
+				lerp_speed = 8.0
+			locked_target = _find_soft_lock_target(base_aim, weapon_range, deg_to_rad(soft_lock_angle_gamepad_deg))
 		InputManager.Device.TOUCH:
 			locked_target = _find_nearest_enemy(weapon_range)
 			if locked_target:
@@ -227,12 +243,13 @@ func _update_aim_and_facing(move_input: Vector2, arm: Dictionary) -> void:
 			elif move_input.length() > 0.1:
 				base_aim = move_input.normalized()
 
+	var target_angle := base_aim.angle()
 	if is_instance_valid(locked_target):
 		var to_target := locked_target.global_position - global_position
 		if to_target.length() > 1.0:
-			aim_angle = to_target.angle()
-	else:
-		aim_angle = base_aim.angle()
+			target_angle = to_target.angle()
+
+	aim_angle = lerp_angle(aim_angle, target_angle, minf(1.0, lerp_speed * delta))
 
 	# 4-direction facing follows aim direction (keeps last facing if right stick released)
 	var dir_ref := Vector2.from_angle(aim_angle)

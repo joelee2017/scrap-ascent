@@ -1,14 +1,16 @@
 extends Node
 
-## Unified Input Abstraction Layer for KBM, Gamepad, and Touch (Issue #1 / docs/controls-spec.md).
+## Unified Input Abstraction Layer for KBM, Gamepad, and Touch (Issue #1 & #2).
+## All edge detection & stick sampling run in _physics_process to stay 1:1 with PlayerMech.
 
 enum Device { KBM, GAMEPAD, TOUCH }
 
 signal device_changed(new_device: Device)
 
 const GAMEPAD_DEADZONE := 0.20
+const RIGHT_STICK_CURVE_EXP := 2.2
 const RIGHT_STICK_FIRE_THRESHOLD := 0.90
-const TRIGGER_THRESHOLD := 0.35
+const TRIGGER_THRESHOLD := 0.25
 
 var active_device: Device = Device.KBM:
 	set(value):
@@ -18,16 +20,21 @@ var active_device: Device = Device.KBM:
 
 var move_vector: Vector2 = Vector2.ZERO
 var aim_vector: Vector2 = Vector2.RIGHT
+var aim_magnitude: float = 0.0
 var right_stick_active: bool = false
 
 # Touch state fed by TouchControls
 var _touch_move: Vector2 = Vector2.ZERO
 var _touch_shoot: bool = false
 var _touch_skill: bool = false
-var _touch_jump_queued: bool = false
-var _touch_dash_queued: bool = false
+var _touch_jump_latched: bool = false
+var _touch_dash_latched: bool = false
 
-# Gamepad edge-detection state
+# KBM latched edge flags (captured in _input so high-FPS never drops a tap)
+var _kbm_jump_latched: bool = false
+var _kbm_dash_latched: bool = false
+
+# Gamepad edge-detection state (updated in _physics_process)
 var _prev_joy_jump: bool = false
 var _prev_joy_dash: bool = false
 var _jump_just_pressed: bool = false
@@ -44,16 +51,20 @@ func _input(event: InputEvent) -> void:
 		active_device = Device.GAMEPAD
 	elif event is InputEventJoypadMotion and absf(event.axis_value) > GAMEPAD_DEADZONE:
 		active_device = Device.GAMEPAD
-	elif event is InputEventKey and event.pressed:
+	elif event is InputEventKey and event.pressed and not event.echo:
 		active_device = Device.KBM
+		if event.is_action("jump"):
+			_kbm_jump_latched = true
+		if event.is_action("dash"):
+			_kbm_dash_latched = true
 	elif event is InputEventMouseButton and event.pressed:
 		if not GameState.force_touch_ui:
 			active_device = Device.KBM
-	elif event is InputEventMouseMotion and event.relative.length_squared() > 4.0:
+	elif event is InputEventMouseMotion and event.relative.length_squared() > 36.0:
 		if not GameState.force_touch_ui:
 			active_device = Device.KBM
 
-func _process(_delta: float) -> void:
+func _physics_process(_delta: float) -> void:
 	# 1. Compute move_vector across devices
 	var kbm_move := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var joy_move := _read_stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, GAMEPAD_DEADZONE)
@@ -65,23 +76,29 @@ func _process(_delta: float) -> void:
 	else:
 		move_vector = kbm_move
 
-	# 2. Compute gamepad right-stick aim_vector (keeps last aim when released)
+	# 2. Compute gamepad right-stick aim_vector with response curve (keeps last aim when released)
 	var joy_aim := _read_stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y, GAMEPAD_DEADZONE)
-	right_stick_active = joy_aim.length() > 0.0
+	var raw_mag := joy_aim.length()
+	right_stick_active = raw_mag > 0.0
 	if right_stick_active:
+		aim_magnitude = pow(clampf(raw_mag, 0.0, 1.0), RIGHT_STICK_CURVE_EXP)
 		aim_vector = joy_aim.normalized()
+	else:
+		aim_magnitude = 0.0
 
-	# 3. Edge detection for Jump & Dash across KBM + Gamepad + Touch
+	# 3. Physics-synced edge detection for Jump & Dash (never drops or double-triggers)
 	var joy_jump := _is_any_joy_button_pressed([JOY_BUTTON_A])
 	var joy_dash := _is_any_joy_button_pressed([JOY_BUTTON_B, JOY_BUTTON_LEFT_SHOULDER])
 
-	_jump_just_pressed = Input.is_action_just_pressed("jump") or (joy_jump and not _prev_joy_jump) or _touch_jump_queued
-	_dash_just_pressed = Input.is_action_just_pressed("dash") or (joy_dash and not _prev_joy_dash) or _touch_dash_queued
+	_jump_just_pressed = _kbm_jump_latched or (joy_jump and not _prev_joy_jump) or _touch_jump_latched
+	_dash_just_pressed = _kbm_dash_latched or (joy_dash and not _prev_joy_dash) or _touch_dash_latched
 
 	_prev_joy_jump = joy_jump
 	_prev_joy_dash = joy_dash
-	_touch_jump_queued = false
-	_touch_dash_queued = false
+	_kbm_jump_latched = false
+	_kbm_dash_latched = false
+	_touch_jump_latched = false
+	_touch_dash_latched = false
 
 func _read_stick(axis_x: JoyAxis, axis_y: JoyAxis, deadzone: float) -> Vector2:
 	for dev in Input.get_connected_joypads():
@@ -110,7 +127,6 @@ func is_shoot_held() -> bool:
 		return true
 	if _get_max_joy_axis(JOY_AXIS_TRIGGER_RIGHT) > TRIGGER_THRESHOLD:
 		return true
-	# Right stick pushed to edge also triggers fire
 	var joy_aim := _read_stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y, GAMEPAD_DEADZONE)
 	if joy_aim.length() >= RIGHT_STICK_FIRE_THRESHOLD:
 		return true
@@ -146,8 +162,8 @@ func set_touch_skill(pressed: bool) -> void:
 
 func trigger_touch_jump() -> void:
 	active_device = Device.TOUCH
-	_touch_jump_queued = true
+	_touch_jump_latched = true
 
 func trigger_touch_dash() -> void:
 	active_device = Device.TOUCH
-	_touch_dash_queued = true
+	_touch_dash_latched = true

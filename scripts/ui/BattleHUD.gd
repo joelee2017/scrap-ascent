@@ -84,11 +84,17 @@ func _on_victory() -> void:
 	end_title.text = GameState.tr_key("wave_clear")
 	end_title.modulate = Color("#22c55e")
 	end_panel.visible = true
+	$Root/EndPanel/VBox/Buttons/RetryBtn.grab_focus()
 
 func _on_defeat() -> void:
 	end_title.text = GameState.tr_key("mech_down")
 	end_title.modulate = Color("#ef4444")
 	end_panel.visible = true
+	$Root/EndPanel/VBox/Buttons/RetryBtn.grab_focus()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if end_panel.visible and event.is_action_pressed("ui_cancel"):
+		_go_hangar()
 
 func _on_device_changed(dev: InputManager.Device) -> void:
 	match dev:

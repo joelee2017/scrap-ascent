@@ -43,7 +43,9 @@ func _ready() -> void:
 	GameState.loadout_changed.connect(_refresh_ui)
 
 	preview_mech.visual_scale = 2.6
+	_setup_gamepad_navigation()
 	_refresh_ui()
+	$MainLayout/Body/LeftPanel/ArmSlot/RifleBtn.grab_focus()
 
 func _bind_slot_buttons(slot: String, pairs: Array) -> void:
 	for pair in pairs:
@@ -59,6 +61,9 @@ func _bind_slot_buttons(slot: String, pairs: Array) -> void:
 		btn.text = GameState.tr_key(data["name_key"])
 		btn.pressed.connect(func():
 			GameState.set_part(slot, part_id)
+			desc_label.text = GameState.tr_key(data["desc_key"])
+		)
+		btn.focus_entered.connect(func():
 			desc_label.text = GameState.tr_key(data["desc_key"])
 		)
 		_part_buttons["%s_%s" % [slot, part_id]] = btn
@@ -114,6 +119,48 @@ func _update_stats_panel() -> void:
 		hbox.add_child(bar)
 		stats_container.add_child(hbox)
 
+func _setup_gamepad_navigation() -> void:
+	var focus_box := StyleBoxFlat.new()
+	focus_box.bg_color = Color(0.22, 0.74, 0.97, 0.18)
+	focus_box.border_color = Color("#38bdf8")
+	focus_box.set_border_width_all(3)
+	focus_box.set_corner_radius_all(6)
+
+	var rifle: Button = $MainLayout/Body/LeftPanel/ArmSlot/RifleBtn
+	var shotgun: Button = $MainLayout/Body/LeftPanel/ArmSlot/ShotgunBtn
+	var jump_btn: Button = $MainLayout/Body/LeftPanel/LegSlot/JumpBtn
+	var slide_btn: Button = $MainLayout/Body/LeftPanel/LegSlot/SlideBtn
+	var shield_btn: Button = $MainLayout/Body/LeftPanel/PackSlot/ShieldBtn
+	var hover_btn: Button = $MainLayout/Body/LeftPanel/PackSlot/HoverBtn
+	var rotate_btn: Button = $MainLayout/Body/CenterPanel/RotateBtn
+	var sortie_btn: Button = $MainLayout/Body/RightPanel/SortieBtn
+
+	var left_col := [rifle, shotgun, jump_btn, slide_btn, shield_btn, hover_btn]
+	var all_btns := left_col + [rotate_btn, sortie_btn]
+
+	for b: Button in all_btns:
+		b.focus_mode = Control.FOCUS_ALL
+		b.add_theme_stylebox_override("focus", focus_box)
+
+	for i in range(left_col.size()):
+		var cur: Button = left_col[i]
+		var prev_b: Button = left_col[(i - 1 + left_col.size()) % left_col.size()]
+		var next_b: Button = left_col[(i + 1) % left_col.size()]
+		cur.focus_neighbor_top = cur.get_path_to(prev_b)
+		cur.focus_neighbor_bottom = cur.get_path_to(next_b)
+		cur.focus_neighbor_right = cur.get_path_to(rotate_btn)
+		cur.focus_neighbor_left = cur.get_path_to(sortie_btn)
+
+	rotate_btn.focus_neighbor_left = rotate_btn.get_path_to(rifle)
+	rotate_btn.focus_neighbor_right = rotate_btn.get_path_to(sortie_btn)
+	rotate_btn.focus_neighbor_top = rotate_btn.get_path_to(hover_btn)
+	rotate_btn.focus_neighbor_bottom = rotate_btn.get_path_to(sortie_btn)
+
+	sortie_btn.focus_neighbor_left = sortie_btn.get_path_to(rotate_btn)
+	sortie_btn.focus_neighbor_right = sortie_btn.get_path_to(rifle)
+	sortie_btn.focus_neighbor_top = sortie_btn.get_path_to(rotate_btn)
+	sortie_btn.focus_neighbor_bottom = sortie_btn.get_path_to(rifle)
+
 func _on_rotate_pressed() -> void:
 	_preview_facing_idx = (_preview_facing_idx + 1) % _facings.size()
 	preview_mech.facing = _facings[_preview_facing_idx]
@@ -124,3 +171,10 @@ func _on_sortie_pressed() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_accept") and not (get_viewport().gui_get_focus_owner() is Button):
 		_on_sortie_pressed()
+	elif event.is_action_pressed("ui_cancel"):
+		var sortie_btn: Button = $MainLayout/Body/RightPanel/SortieBtn
+		var rifle: Button = $MainLayout/Body/LeftPanel/ArmSlot/RifleBtn
+		if get_viewport().gui_get_focus_owner() == sortie_btn:
+			rifle.grab_focus()
+		else:
+			sortie_btn.grab_focus()

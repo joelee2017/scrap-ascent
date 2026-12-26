@@ -7,8 +7,8 @@ extends Node2D
 
 enum Facing { DOWN, UP, LEFT, RIGHT }
 
-const FRAME_SIZE := 160.0
-const DISPLAY_SCALE := 0.60  # 160 * 0.60 = 96px in-game height
+const FRAME_SIZE := 64.0
+const DISPLAY_SCALE := 1.50  # 64 * 1.50 = 96px in-game height (nearest-neighbor pixel art)
 
 @export var z_height: float = 0.0:
 	set(value):
@@ -46,6 +46,7 @@ var _bob_y: float = 0.0
 var _was_jumping: bool = false
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_load_sheets()
 
 func _load_sheets() -> void:
@@ -153,10 +154,10 @@ func _draw() -> void:
 	var local_origin := Vector2.ZERO
 
 	var spr_size := FRAME_SIZE * DISPLAY_SCALE * s
-	# Baseline y=148/160 -> bottom of sprite sits cleanly on shadow
+	# Baseline y=60/64 -> bottom of sprite sits cleanly on shadow
 	var dest_rect := Rect2(
 		local_origin.x - spr_size * 0.5,
-		local_origin.y - spr_size * (148.0 / 160.0),
+		local_origin.y - spr_size * (60.0 / 64.0),
 		spr_size,
 		spr_size
 	)
@@ -208,7 +209,7 @@ func _draw_shield_backpack_layer(origin: Vector2, s: float, flip_x: float) -> vo
 	if _part_textures.has("backpack_shield"):
 		var t: Texture2D = _part_textures["backpack_shield"]
 		var sz := FRAME_SIZE * DISPLAY_SCALE * s
-		draw_texture_rect(t, Rect2(origin.x - sz * 0.5, origin.y - sz * (148.0 / 160.0), sz, sz), false)
+		draw_texture_rect(t, Rect2(origin.x - sz * 0.5, origin.y - sz * (60.0 / 64.0), sz, sz), false)
 		return
 	for side: float in [-1.0, 1.0]:
 		var wing := anchor + Vector2(side * 16 * s, -4 * s)
@@ -227,7 +228,7 @@ func _draw_slide_legs_layer(origin: Vector2, s: float, flip_x: float) -> void:
 	if _part_textures.has("leg_slide_thruster"):
 		var t: Texture2D = _part_textures["leg_slide_thruster"]
 		var sz := FRAME_SIZE * DISPLAY_SCALE * s
-		draw_texture_rect(t, Rect2(origin.x - sz * 0.5, origin.y - sz * (148.0 / 160.0), sz, sz), false)
+		draw_texture_rect(t, Rect2(origin.x - sz * 0.5, origin.y - sz * (60.0 / 64.0), sz, sz), false)
 		return
 	for offset_x: float in [-11.0, 11.0]:
 		var foot := origin + Vector2(offset_x * s, -6 * s)
@@ -242,7 +243,7 @@ func _draw_shotgun_arm_layer(origin: Vector2, s: float, flip_x: float) -> void:
 	if _part_textures.has("arm_shotgun"):
 		var t: Texture2D = _part_textures["arm_shotgun"]
 		var sz := FRAME_SIZE * DISPLAY_SCALE * s
-		draw_texture_rect(t, Rect2(origin.x - sz * 0.5, origin.y - sz * (148.0 / 160.0), sz, sz), false)
+		draw_texture_rect(t, Rect2(origin.x - sz * 0.5, origin.y - sz * (60.0 / 64.0), sz, sz), false)
 		return
 	var mount := origin + Vector2(8 * flip_x * s, -22 * s)
 	var dir := Vector2(flip_x * 0.92, 0.36).normalized()

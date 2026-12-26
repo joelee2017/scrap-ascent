@@ -49,12 +49,12 @@ func _ready() -> void:
 	_load_sheets()
 
 func _load_sheets() -> void:
-	for anim_name in ["idle", "walk", "slide", "shoot", "jump", "hover"]:
+	for anim_name in ["idle", "walk", "slide", "shoot", "jump", "hover", "hurt"]:
 		var path := "res://assets/sprites/mech/%s.png" % anim_name
 		if ResourceLoader.exists(path):
 			_sheets[anim_name] = load(path)
 	# Optional 6-layer PNG overrides if present in assets/sprites/parts/
-	for slot_id in ["arm_shotgun", "leg_slide_thruster", "backpack_shield"]:
+	for slot_id in ["arm_rifle", "arm_shotgun", "leg_standard_jump", "leg_slide_thruster", "backpack_jet_hover", "backpack_shield"]:
 		var ppath := "res://assets/sprites/parts/%s.png" % slot_id
 		if ResourceLoader.exists(ppath):
 			_part_textures[slot_id] = load(ppath)
@@ -73,7 +73,9 @@ func set_parts(p_arm: String, p_leg: String, p_pack: String) -> void:
 
 func _process(delta: float) -> void:
 	var next_anim := "idle"
-	if is_hovering:
+	if hit_flash > 0.2 and _sheets.has("hurt"):
+		next_anim = "hurt"
+	elif is_hovering:
 		next_anim = "hover"
 	elif is_sliding:
 		next_anim = "slide"
@@ -118,8 +120,10 @@ func _process(delta: float) -> void:
 		target_tilt = -0.07 * flip_x * kick
 		target_squash = Vector2(1.0 - 0.05 * kick, 1.0 + 0.05 * kick)
 	elif is_moving:
-		target_bob = -absf(sin(walk_phase)) * 3.5
-		target_tilt = 0.05 * flip_x
+		var stride := sin(walk_phase)
+		target_bob = -absf(stride) * 6.5
+		target_tilt = stride * 0.09 + 0.05 * flip_x
+		target_squash = Vector2(1.0 + absf(stride) * 0.04, 1.0 - absf(stride) * 0.04)
 	else:
 		var breath := sin(Time.get_ticks_msec() * 0.004)
 		target_squash = Vector2(1.0 + 0.025 * breath, 1.0 - 0.025 * breath)
@@ -164,9 +168,10 @@ func _draw() -> void:
 	if facing != Facing.UP and backpack_id == "shield":
 		_draw_shield_backpack_layer(local_origin, s, flip_x)
 
-	# Layer 2-5: Animated Base Mech Sprite (4-frame strip)
+	# Layer 2-5: Animated Base Mech Sprite (2-frame hurt or 4-frame strip)
 	if tex:
-		var frame_idx := int(_anim_time) % 4
+		var frame_count := maxi(1, int(tex.get_width() / FRAME_SIZE))
+		var frame_idx := int(_anim_time) % frame_count
 		var src_rect := Rect2(frame_idx * FRAME_SIZE, 0, FRAME_SIZE, FRAME_SIZE)
 		var tint := Color(1.0, 0.88, 0.88, 1.0) if hit_flash > 0.0 else Color.WHITE
 		if facing == Facing.UP:

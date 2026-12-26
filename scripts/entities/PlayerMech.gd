@@ -184,6 +184,7 @@ func _physics_process(delta: float) -> void:
 	# 10. Sync visual
 	if visual:
 		visual.z_height = z_height
+		visual.vz_norm = vz / 365.0
 		visual.is_moving = move_input.length() > 0.1 and grounded
 		visual.is_jumping = airborne and not is_hovering
 		visual.is_shooting = InputManager.is_shoot_held()

@@ -30,6 +30,7 @@ const DISPLAY_SCALE := 0.60  # 160 * 0.60 = 96px in-game height
 @export var hit_flash: float = 0.0
 @export var aim_angle: float = 0.0
 @export var visual_scale: float = 1.0
+@export var vz_norm: float = 0.0
 
 var arm_id: String = "rifle"
 var leg_id: String = "standard_jump"
@@ -39,6 +40,10 @@ var _sheets: Dictionary = {}
 var _part_textures: Dictionary = {}
 var _anim_time: float = 0.0
 var _current_anim: String = "idle"
+var _squash: Vector2 = Vector2.ONE
+var _tilt_rad: float = 0.0
+var _bob_y: float = 0.0
+var _was_jumping: bool = false
 
 func _ready() -> void:
 	_load_sheets()
@@ -86,6 +91,43 @@ func _process(delta: float) -> void:
 		var fps := 10.0 if _current_anim in ["shoot", "slide", "hover"] else 7.0
 		_anim_time += delta * fps
 
+	# Procedural tweening (bobbing, tilt, squash & stretch) per art-pipeline-spec.md
+	var flip_x := -1.0 if facing == Facing.LEFT else 1.0
+	var target_squash := Vector2.ONE
+	var target_tilt := 0.0
+	var target_bob := 0.0
+
+	if _was_jumping and not is_jumping and z_height <= 1.0:
+		_squash = Vector2(1.18, 0.82)  # Landing squash
+	_was_jumping = is_jumping
+
+	if hit_flash > 0.2:
+		target_squash = Vector2(1.10, 0.90)
+		target_tilt = -0.16 * flip_x
+	elif is_hovering:
+		target_bob = sin(Time.get_ticks_msec() * 0.008) * 4.5
+		target_tilt = 0.08 * flip_x if is_moving else 0.0
+	elif is_sliding:
+		target_squash = Vector2(1.12, 0.88)
+		target_tilt = 0.20 * flip_x
+	elif is_jumping:
+		var stretch := clampf(absf(vz_norm) * 0.14, 0.0, 0.14)
+		target_squash = Vector2(1.0 - stretch * 0.7, 1.0 + stretch)
+	elif is_shooting:
+		var kick := maxf(0.0, sin(_anim_time * PI))
+		target_tilt = -0.07 * flip_x * kick
+		target_squash = Vector2(1.0 - 0.05 * kick, 1.0 + 0.05 * kick)
+	elif is_moving:
+		target_bob = -absf(sin(walk_phase)) * 3.5
+		target_tilt = 0.05 * flip_x
+	else:
+		var breath := sin(Time.get_ticks_msec() * 0.004)
+		target_squash = Vector2(1.0 + 0.025 * breath, 1.0 - 0.025 * breath)
+
+	_squash = _squash.lerp(target_squash, minf(1.0, 14.0 * delta))
+	_tilt_rad = lerpf(_tilt_rad, target_tilt, minf(1.0, 16.0 * delta))
+	_bob_y = lerpf(_bob_y, target_bob, minf(1.0, 16.0 * delta))
+
 	queue_redraw()
 
 func _draw() -> void:
@@ -98,15 +140,19 @@ func _draw() -> void:
 	if z_height > 6.0:
 		draw_line(Vector2(0, 4 * s), Vector2(0, -z_height + 10 * s), Color(1, 1, 1, 0.14), 1.5)
 
-	var body_origin := Vector2(0, -z_height)
+	var body_origin := Vector2(0, -z_height + _bob_y * s)
 	var flip_x := -1.0 if facing == Facing.LEFT else 1.0
 	var tex: Texture2D = _sheets.get(_current_anim, _sheets.get("idle"))
+
+	# Apply procedural tilt + squash/stretch around ground/feet pivot
+	draw_set_transform(body_origin, _tilt_rad, _squash)
+	var local_origin := Vector2.ZERO
 
 	var spr_size := FRAME_SIZE * DISPLAY_SCALE * s
 	# Baseline y=148/160 -> bottom of sprite sits cleanly on shadow
 	var dest_rect := Rect2(
-		body_origin.x - spr_size * 0.5,
-		body_origin.y - spr_size * (148.0 / 160.0),
+		local_origin.x - spr_size * 0.5,
+		local_origin.y - spr_size * (148.0 / 160.0),
 		spr_size,
 		spr_size
 	)
@@ -116,7 +162,7 @@ func _draw() -> void:
 
 	# Layer 1: Backpack behind body (if facing DOWN/LEFT/RIGHT)
 	if facing != Facing.UP and backpack_id == "shield":
-		_draw_shield_backpack_layer(body_origin, s, flip_x)
+		_draw_shield_backpack_layer(local_origin, s, flip_x)
 
 	# Layer 2-5: Animated Base Mech Sprite (4-frame strip)
 	if tex:
@@ -129,25 +175,27 @@ func _draw() -> void:
 
 	# Layer 1 (front if facing UP)
 	if facing == Facing.UP and backpack_id == "shield":
-		_draw_shield_backpack_layer(body_origin, s, flip_x)
+		_draw_shield_backpack_layer(local_origin, s, flip_x)
 
 	# Layer 2: Swapped Leg Overlay (Slide Thruster Skates)
 	if leg_id == "slide_thruster":
-		_draw_slide_legs_layer(body_origin, s, flip_x)
+		_draw_slide_legs_layer(local_origin, s, flip_x)
 
 	# Layer 6: Swapped Weapon Overlay (Shrapnel Shotgun)
 	if arm_id == "shotgun":
-		_draw_shotgun_arm_layer(body_origin, s, flip_x)
+		_draw_shotgun_arm_layer(local_origin, s, flip_x)
 
 	# Active Shield Bubble Aura
 	if shield_active:
 		var pulse := 0.55 + 0.25 * sin(Time.get_ticks_msec() * 0.01)
-		draw_circle(body_origin + Vector2(0, -30 * s), 38 * s, Color(0.25, 0.65, 1.0, 0.22))
-		draw_arc(body_origin + Vector2(0, -30 * s), 38 * s, 0, TAU, 32, Color(0.45, 0.85, 1.0, pulse), 2.5)
+		draw_circle(local_origin + Vector2(0, -30 * s), 38 * s, Color(0.25, 0.65, 1.0, 0.22))
+		draw_arc(local_origin + Vector2(0, -30 * s), 38 * s, 0, TAU, 32, Color(0.45, 0.85, 1.0, pulse), 2.5)
 
 	# Hit Flash Overlay
 	if hit_flash > 0.0:
-		draw_circle(body_origin + Vector2(0, -30 * s), 28 * s, Color(1, 1, 1, minf(hit_flash * 0.65, 0.65)))
+		draw_circle(local_origin + Vector2(0, -30 * s), 28 * s, Color(1, 1, 1, minf(hit_flash * 0.65, 0.65)))
+
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_shield_backpack_layer(origin: Vector2, s: float, flip_x: float) -> void:
 	# Fixed torso-center anchor offset for Shield Emitter Wings

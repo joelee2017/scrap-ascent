@@ -104,7 +104,8 @@ func _physics_process(delta: float) -> void:
 	if InputManager.is_dash_just_pressed() and not jump_pressed and z_height <= floor_height + 10.0:
 		trigger_dash()
 
-	# 5. Backpack Skill (Hover or Shield) with hysteresis to prevent empty-tank stutter
+	# 5. Backpack Skill (LB for Hover, RB for Shield/Skill; KBM E/RMB & Touch shared)
+	var hover_held := InputManager.is_hover_held()
 	var skill_held := InputManager.is_skill_held()
 	is_hovering = false
 	shield_active = false
@@ -112,24 +113,23 @@ func _physics_process(delta: float) -> void:
 	if _hover_locked and energy >= hover_resume_energy:
 		_hover_locked = false
 
-	if skill_held and energy > 0.5:
-		if pack["skill_type"] == "hover" and not _hover_locked:
-			is_hovering = true
-			energy = maxf(0.0, energy - float(pack["energy_drain"]) * delta)
-			if energy <= 0.5:
-				_hover_locked = true
-			var target_alt := maxf(floor_height + float(pack["hover_altitude"]), float(pack["hover_altitude"]))
-			if z_height < target_alt:
-				vz = lerpf(vz, 250.0, 10.0 * delta)
-			else:
-				vz = lerpf(vz, 0.0, 12.0 * delta)
-		elif pack["skill_type"] == "shield":
-			shield_active = true
-			energy = maxf(0.0, energy - float(pack["energy_drain"]) * 0.55 * delta)
+	if pack["skill_type"] == "hover" and hover_held and energy > 0.5 and not _hover_locked:
+		is_hovering = true
+		energy = maxf(0.0, energy - float(pack["energy_drain"]) * delta)
+		if energy <= 0.5:
+			_hover_locked = true
+		var target_alt := maxf(floor_height + float(pack["hover_altitude"]), float(pack["hover_altitude"]))
+		if z_height < target_alt:
+			vz = lerpf(vz, 250.0, 10.0 * delta)
+		else:
+			vz = lerpf(vz, 0.0, 12.0 * delta)
+	elif pack["skill_type"] == "shield" and skill_held and energy > 0.5:
+		shield_active = true
+		energy = maxf(0.0, energy - float(pack["energy_drain"]) * 0.55 * delta)
 	else:
 		var regen_mult := 1.0 if grounded else 0.20
 		energy = minf(max_energy, energy + float(pack["energy_regen"]) * regen_mult * delta)
-		if grounded and not skill_held and energy >= hover_resume_energy:
+		if grounded and not hover_held and energy >= hover_resume_energy:
 			_hover_locked = false
 
 	energy_changed.emit(energy, max_energy)

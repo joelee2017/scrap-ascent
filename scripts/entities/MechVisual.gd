@@ -9,6 +9,7 @@ enum Facing { DOWN, UP, LEFT, RIGHT }
 
 const FRAME_SIZE := 64.0
 const DISPLAY_SCALE := 1.50  # 64 * 1.50 = 96px in-game height (nearest-neighbor pixel art)
+const MAX_VISUAL_LIFT := 52.0
 
 @export var z_height: float = 0.0:
 	set(value):
@@ -137,15 +138,21 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var s := visual_scale
-	# 1. Ground shadow (at y=0, shrinks as z_height increases)
-	var shadow_scale := clampf(1.0 - (z_height / 180.0), 0.45, 1.0)
-	var shadow_alpha := clampf(0.45 - (z_height / 260.0), 0.18, 0.45)
-	_draw_ellipse(Vector2(0, 4 * s), Vector2(22 * s * shadow_scale, 10 * s * shadow_scale), Color(0, 0, 0, shadow_alpha))
+	# 1. Ground shadow (at y=0, shrinks & fades as z_height increases)
+	var shadow_scale := clampf(1.0 - (z_height / 140.0), 0.35, 1.0)
+	var shadow_alpha := clampf(0.45 - (z_height / 160.0), 0.14, 0.45)
+	var shadow_center := Vector2(0, 4 * s)
+	_draw_ellipse(shadow_center, Vector2(22 * s * shadow_scale, 10 * s * shadow_scale), Color(0, 0, 0, shadow_alpha))
 
-	if z_height > 6.0:
-		draw_line(Vector2(0, 4 * s), Vector2(0, -z_height + 10 * s), Color(1, 1, 1, 0.14), 1.5)
+	# Cap visual vertical lift so mecha stays visually connected to its landing shadow
+	var visual_z := minf(z_height * 0.75, MAX_VISUAL_LIFT)
+	if z_height > 4.0:
+		# Landing spot marker ring around shadow + subtle tether line
+		var ring_alpha := clampf(0.35 + z_height / 140.0, 0.35, 0.75)
+		draw_arc(shadow_center, 14.0 * s, 0, TAU, 22, Color(0.22, 0.74, 0.97, ring_alpha), 1.8)
+		draw_line(shadow_center, Vector2(0, -visual_z + 6 * s), Color(0.55, 0.85, 1.0, 0.22), 1.5)
 
-	var body_origin := Vector2(0, -z_height + _bob_y * s)
+	var body_origin := Vector2(0, -visual_z + _bob_y * s)
 	var flip_x := -1.0 if facing == Facing.LEFT else 1.0
 	var tex: Texture2D = _sheets.get(_current_anim, _sheets.get("idle"))
 

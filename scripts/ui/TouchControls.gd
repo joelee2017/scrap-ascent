@@ -95,7 +95,7 @@ func _draw() -> void:
 	draw_arc(_joy_center, _joy_radius, 0, TAU, 32, Color(1, 1, 1, 0.35), 2.5)
 	draw_circle(_joy_knob_pos, 28.0, Color(0.22, 0.74, 0.97, 0.55))
 
-	var labels := {"shoot": "FIRE", "jump": "JUMP", "dash": "DASH", "skill": "SKILL"}
+	var labels := {"shoot": "FIRE", "jump": "JUMP", "dash": "DASH", "skill": "JET/SKL"}
 	var colors := {
 		"shoot": Color(0.94, 0.27, 0.27, 0.45),
 		"jump": Color(0.13, 0.77, 0.37, 0.45),

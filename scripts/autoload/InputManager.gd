@@ -88,7 +88,7 @@ func _physics_process(_delta: float) -> void:
 
 	# 3. Physics-synced edge detection for Jump & Dash (never drops or double-triggers)
 	var joy_jump := _is_any_joy_button_pressed([JOY_BUTTON_A])
-	var joy_dash := _is_any_joy_button_pressed([JOY_BUTTON_B, JOY_BUTTON_LEFT_SHOULDER])
+	var joy_dash := _is_any_joy_button_pressed([JOY_BUTTON_B])
 
 	_jump_just_pressed = _kbm_jump_latched or (joy_jump and not _prev_joy_jump) or _touch_jump_latched
 	_dash_just_pressed = _kbm_dash_latched or (joy_dash and not _prev_joy_dash) or _touch_dash_latched
@@ -132,12 +132,19 @@ func is_shoot_held() -> bool:
 		return true
 	return false
 
+func is_hover_held() -> bool:
+	if _touch_skill or Input.is_action_pressed("skill"):
+		return true
+	if _is_any_joy_button_pressed([JOY_BUTTON_LEFT_SHOULDER]):
+		return true
+	if _get_max_joy_axis(JOY_AXIS_TRIGGER_LEFT) > TRIGGER_THRESHOLD:
+		return true
+	return false
+
 func is_skill_held() -> bool:
 	if _touch_skill or Input.is_action_pressed("skill"):
 		return true
 	if _is_any_joy_button_pressed([JOY_BUTTON_RIGHT_SHOULDER]):
-		return true
-	if _get_max_joy_axis(JOY_AXIS_TRIGGER_LEFT) > TRIGGER_THRESHOLD:
 		return true
 	return false
 

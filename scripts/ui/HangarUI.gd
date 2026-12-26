@@ -168,6 +168,24 @@ func _on_rotate_pressed() -> void:
 func _on_sortie_pressed() -> void:
 	get_tree().change_scene_to_file("res://scenes/BattleScene.tscn")
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton and event.pressed and not event.is_echo():
+		if event.button_index == JOY_BUTTON_A:
+			var focused := get_viewport().gui_get_focus_owner()
+			if focused is Button:
+				focused.pressed.emit()
+			else:
+				_on_sortie_pressed()
+			get_viewport().set_input_as_handled()
+		elif event.button_index == JOY_BUTTON_B:
+			var sortie_btn: Button = $MainLayout/Body/RightPanel/SortieBtn
+			var rifle: Button = $MainLayout/Body/LeftPanel/ArmSlot/RifleBtn
+			if get_viewport().gui_get_focus_owner() == sortie_btn:
+				rifle.grab_focus()
+			else:
+				sortie_btn.grab_focus()
+			get_viewport().set_input_as_handled()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_accept") and not (get_viewport().gui_get_focus_owner() is Button):
 		_on_sortie_pressed()

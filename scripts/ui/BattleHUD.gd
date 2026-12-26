@@ -92,6 +92,19 @@ func _on_defeat() -> void:
 	end_panel.visible = true
 	$Root/EndPanel/VBox/Buttons/RetryBtn.grab_focus()
 
+func _input(event: InputEvent) -> void:
+	if not end_panel.visible:
+		return
+	if event is InputEventJoypadButton and event.pressed and not event.is_echo():
+		if event.button_index == JOY_BUTTON_A:
+			var focused := get_viewport().gui_get_focus_owner()
+			if focused is Button:
+				focused.pressed.emit()
+				get_viewport().set_input_as_handled()
+		elif event.button_index == JOY_BUTTON_B:
+			_go_hangar()
+			get_viewport().set_input_as_handled()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if end_panel.visible and event.is_action_pressed("ui_cancel"):
 		_go_hangar()

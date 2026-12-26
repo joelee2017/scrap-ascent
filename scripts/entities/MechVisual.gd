@@ -212,12 +212,12 @@ func _draw() -> void:
 
 func _draw_shield_backpack_layer(origin: Vector2, s: float, flip_x: float) -> void:
 	# Fixed torso-center anchor offset for Shield Emitter Wings
-	var anchor := origin + Vector2(-10 * flip_x * s, -44 * s)
 	if _part_textures.has("backpack_shield"):
 		var t: Texture2D = _part_textures["backpack_shield"]
-		var sz := FRAME_SIZE * DISPLAY_SCALE * s
-		draw_texture_rect(t, Rect2(origin.x - sz * 0.5, origin.y - sz * (60.0 / 64.0), sz, sz), false)
+		var sz := 58.0 * s
+		draw_texture_rect(t, Rect2(origin.x - sz * 0.5 - 2.0 * flip_x * s, origin.y - 68.0 * s, sz, sz), false)
 		return
+	var anchor := origin + Vector2(-10 * flip_x * s, -44 * s)
 	for side: float in [-1.0, 1.0]:
 		var wing := anchor + Vector2(side * 16 * s, -4 * s)
 		var pts := PackedVector2Array([
@@ -234,8 +234,11 @@ func _draw_slide_legs_layer(origin: Vector2, s: float, flip_x: float) -> void:
 	# Fixed ankle/foot anchor overlay for Slide Thruster Skates
 	if _part_textures.has("leg_slide_thruster"):
 		var t: Texture2D = _part_textures["leg_slide_thruster"]
-		var sz := FRAME_SIZE * DISPLAY_SCALE * s
-		draw_texture_rect(t, Rect2(origin.x - sz * 0.5, origin.y - sz * (60.0 / 64.0), sz, sz), false)
+		var w := 46.0 * s
+		var h := 38.0 * s
+		draw_texture_rect(t, Rect2(origin.x - w * 0.5, origin.y - h + 4.0 * s, w, h), false)
+		if is_sliding:
+			draw_circle(origin + Vector2(-18 * flip_x * s, -6 * s), 4.5 * s, Color(1.0, 0.55, 0.1, 0.85))
 		return
 	for offset_x: float in [-11.0, 11.0]:
 		var foot := origin + Vector2(offset_x * s, -6 * s)
@@ -249,8 +252,8 @@ func _draw_shotgun_arm_layer(origin: Vector2, s: float, flip_x: float) -> void:
 	# Fixed right-arm weapon mount anchor for Shrapnel Shotgun
 	if _part_textures.has("arm_shotgun"):
 		var t: Texture2D = _part_textures["arm_shotgun"]
-		var sz := FRAME_SIZE * DISPLAY_SCALE * s
-		draw_texture_rect(t, Rect2(origin.x - sz * 0.5, origin.y - sz * (60.0 / 64.0), sz, sz), false)
+		var sz := 38.0 * s
+		draw_texture_rect(t, Rect2(origin.x - 10.0 * s, origin.y - 38.0 * s, sz, sz), false)
 		return
 	var mount := origin + Vector2(8 * flip_x * s, -22 * s)
 	var dir := Vector2(flip_x * 0.92, 0.36).normalized()

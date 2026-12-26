@@ -12,9 +12,9 @@ signal died
 const GRAVITY := 980.0
 const OBLIQUE_Y_SCALE := 0.84
 
-@export var soft_lock_angle_kbm_deg: float = 12.0
-@export var soft_lock_angle_gamepad_deg: float = 22.0
-@export var soft_lock_range_bonus: float = 40.0
+@export var soft_lock_angle_kbm_deg: float = 18.0
+@export var soft_lock_angle_gamepad_deg: float = 32.0
+@export var soft_lock_range_bonus: float = 80.0
 @export var aim_lerp_kbm: float = 30.0
 @export var aim_lerp_gamepad_min: float = 5.5
 @export var aim_lerp_gamepad_max: float = 22.0
@@ -353,6 +353,10 @@ func take_damage(amount: int, kb: Vector2 = Vector2.ZERO) -> void:
 func _draw() -> void:
 	if is_dead:
 		return
+	# Subtle aim direction indicator from mech center
+	var aim_origin := Vector2(0, -minf(z_height * 0.75, 52.0) - 22.0)
+	var aim_dir := Vector2.from_angle(aim_angle)
+	draw_line(aim_origin + aim_dir * 22.0, aim_origin + aim_dir * 38.0, Color(0.22, 0.74, 0.97, 0.6), 2.0)
 	# Subtle soft-lock / auto-lock reticle on locked enemy
 	if is_instance_valid(locked_target) and not locked_target.is_dead:
 		var rel := locked_target.global_position - global_position + Vector2(0, -float(locked_target.get("z_height")) - 14.0)

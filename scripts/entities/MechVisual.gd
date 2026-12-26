@@ -156,25 +156,22 @@ func _draw() -> void:
 	var flip_x := -1.0 if facing == Facing.LEFT else 1.0
 	var tex: Texture2D = _sheets.get(_current_anim, _sheets.get("idle"))
 
-	# Apply procedural tilt + squash/stretch around ground/feet pivot
-	draw_set_transform(body_origin, _tilt_rad, _squash)
+	# Apply procedural tilt + squash/stretch + horizontal flip around ground/feet pivot
+	draw_set_transform(body_origin, _tilt_rad, Vector2(_squash.x * flip_x, _squash.y))
 	var local_origin := Vector2.ZERO
 
 	var spr_size := FRAME_SIZE * DISPLAY_SCALE * s
-	# Baseline y=60/64 -> bottom of sprite sits cleanly on shadow
+	# Baseline y=60/64 -> bottom of sprite sits cleanly on shadow (always positive Rect2, flipped by transform)
 	var dest_rect := Rect2(
 		local_origin.x - spr_size * 0.5,
 		local_origin.y - spr_size * (60.0 / 64.0),
 		spr_size,
 		spr_size
 	)
-	if flip_x < 0.0:
-		dest_rect.position.x += spr_size
-		dest_rect.size.x = -spr_size
 
 	# Layer 1: Backpack behind body (if facing DOWN/LEFT/RIGHT)
 	if facing != Facing.UP and backpack_id == "shield":
-		_draw_shield_backpack_layer(local_origin, s, flip_x)
+		_draw_shield_backpack_layer(local_origin, s, 1.0)
 
 	# Layer 2-5: Animated Base Mech Sprite (2-frame hurt or 4-frame strip)
 	if tex:
@@ -188,15 +185,15 @@ func _draw() -> void:
 
 	# Layer 1 (front if facing UP)
 	if facing == Facing.UP and backpack_id == "shield":
-		_draw_shield_backpack_layer(local_origin, s, flip_x)
+		_draw_shield_backpack_layer(local_origin, s, 1.0)
 
 	# Layer 2: Swapped Leg Overlay (Slide Thruster Skates)
 	if leg_id == "slide_thruster":
-		_draw_slide_legs_layer(local_origin, s, flip_x)
+		_draw_slide_legs_layer(local_origin, s, 1.0)
 
 	# Layer 6: Swapped Weapon Overlay (Shrapnel Shotgun)
 	if arm_id == "shotgun":
-		_draw_shotgun_arm_layer(local_origin, s, flip_x)
+		_draw_shotgun_arm_layer(local_origin, s, 1.0)
 
 	# Active Shield Bubble Aura
 	if shield_active:

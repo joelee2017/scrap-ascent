@@ -45,7 +45,7 @@ func _ready() -> void:
 	preview_mech.visual_scale = 2.6
 	_setup_gamepad_navigation()
 	_refresh_ui()
-	$MainLayout/Body/LeftPanel/ArmSlot/RifleBtn.grab_focus()
+	$MainLayout/Body/LeftPanel/ArmSlot/RifleBtn.call_deferred("grab_focus")
 
 func _bind_slot_buttons(slot: String, pairs: Array) -> void:
 	for pair in pairs:
@@ -175,7 +175,7 @@ func _input(event: InputEvent) -> void:
 			if focused is Button:
 				focused.pressed.emit()
 			else:
-				_on_sortie_pressed()
+				$MainLayout/Body/LeftPanel/ArmSlot/RifleBtn.grab_focus()
 			get_viewport().set_input_as_handled()
 		elif event.button_index == JOY_BUTTON_B:
 			var sortie_btn: Button = $MainLayout/Body/RightPanel/SortieBtn
@@ -188,7 +188,7 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_accept") and not (get_viewport().gui_get_focus_owner() is Button):
-		_on_sortie_pressed()
+		$MainLayout/Body/LeftPanel/ArmSlot/RifleBtn.grab_focus()
 	elif event.is_action_pressed("ui_cancel"):
 		var sortie_btn: Button = $MainLayout/Body/RightPanel/SortieBtn
 		var rifle: Button = $MainLayout/Body/LeftPanel/ArmSlot/RifleBtn

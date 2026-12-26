@@ -184,6 +184,9 @@ func _physics_process(delta: float) -> void:
 	# 10. Sync visual
 	if visual:
 		visual.z_height = z_height
+		visual.is_moving = move_input.length() > 0.1 and grounded
+		visual.is_jumping = airborne and not is_hovering
+		visual.is_shooting = InputManager.is_shoot_held()
 		visual.is_hovering = is_hovering
 		visual.is_sliding = (dash_timer > 0.0 and leg["id"] == "slide_thruster")
 		visual.shield_active = shield_active

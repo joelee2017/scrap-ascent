@@ -46,6 +46,10 @@ var _bob_y: float = 0.0
 var _was_jumping: bool = false
 var _muzzle_flash_timer: float = 0.0
 
+func trigger_muzzle_flash(duration: float = 0.08) -> void:
+	_muzzle_flash_timer = duration
+	queue_redraw()
+
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_load_sheets()
@@ -133,10 +137,8 @@ func _process(delta: float) -> void:
 	_tilt_rad = lerpf(_tilt_rad, target_tilt, minf(1.0, 16.0 * delta))
 	_bob_y = lerpf(_bob_y, target_bob, minf(1.0, 16.0 * delta))
 
-	if is_shooting:
-		_muzzle_flash_timer = fmod(_anim_time, 1.0)
-	else:
-		_muzzle_flash_timer = 0.0
+	if _muzzle_flash_timer > 0.0:
+		_muzzle_flash_timer = maxf(0.0, _muzzle_flash_timer - delta)
 
 	queue_redraw()
 
@@ -193,9 +195,9 @@ func _draw() -> void:
 
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Muzzle flash effect along actual firing direction at gun/chest height
-	if is_shooting and _muzzle_flash_timer < 0.45:
-		var flash_pos := body_origin + Vector2(0, -32 * s) + Vector2.from_angle(aim_angle) * 28.0 * s
+	# Muzzle flash effect synced to actual shot trigger at horizontal barrel height
+	if _muzzle_flash_timer > 0.0:
+		var flash_pos := body_origin + Vector2(0, -40 * s) + Vector2.from_angle(aim_angle) * 32.0 * s
 		draw_circle(flash_pos, 6.5 * s, Color(1.0, 0.65, 0.15, 0.8))
 		draw_circle(flash_pos, 3.5 * s, Color(1.0, 0.96, 0.75, 0.9))
 

@@ -301,6 +301,8 @@ func _find_nearest_enemy(max_range: float) -> Node2D:
 
 func _fire_weapon(arm: Dictionary) -> void:
 	fire_timer = float(arm["fire_interval"])
+	if visual:
+		visual.trigger_muzzle_flash(0.08)
 	var pellets := int(arm["pellets"])
 	var spread := deg_to_rad(float(arm["spread_deg"]))
 	var spd := float(arm["projectile_speed"])

@@ -355,10 +355,10 @@ func take_damage(amount: int, kb: Vector2 = Vector2.ZERO) -> void:
 func _draw() -> void:
 	if is_dead:
 		return
-	# Subtle aim direction indicator from gun/chest height
-	var aim_origin := Vector2(0, -minf(z_height * 0.75, 52.0) - 32.0)
+	# Subtle aim direction indicator from horizontal gun barrel height
+	var aim_origin := Vector2(0, -minf(z_height * 0.75, 52.0) - 40.0)
 	var aim_dir := Vector2.from_angle(aim_angle)
-	draw_line(aim_origin + aim_dir * 22.0, aim_origin + aim_dir * 38.0, Color(0.22, 0.74, 0.97, 0.6), 2.0)
+	draw_line(aim_origin + aim_dir * 26.0, aim_origin + aim_dir * 42.0, Color(0.22, 0.74, 0.97, 0.6), 2.0)
 	# Subtle soft-lock / auto-lock reticle on locked enemy
 	if is_instance_valid(locked_target) and not locked_target.is_dead:
 		var rel := locked_target.global_position - global_position + Vector2(0, -float(locked_target.get("z_height")) - 14.0)

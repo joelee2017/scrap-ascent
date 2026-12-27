@@ -193,9 +193,9 @@ func _draw() -> void:
 
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Muzzle flash effect along actual firing direction when shooting
+	# Muzzle flash effect along actual firing direction at gun/chest height
 	if is_shooting and _muzzle_flash_timer < 0.45:
-		var flash_pos := body_origin + Vector2(0, -22 * s) + Vector2.from_angle(aim_angle) * 28.0 * s
+		var flash_pos := body_origin + Vector2(0, -32 * s) + Vector2.from_angle(aim_angle) * 28.0 * s
 		draw_circle(flash_pos, 6.5 * s, Color(1.0, 0.65, 0.15, 0.8))
 		draw_circle(flash_pos, 3.5 * s, Color(1.0, 0.96, 0.75, 0.9))
 

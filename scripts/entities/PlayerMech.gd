@@ -309,11 +309,11 @@ func _fire_weapon(arm: Dictionary) -> void:
 	var kb := float(arm["knockback"])
 	var col: Color = arm["color_accent"]
 
-	var spawn_pos := global_position + Vector2.from_angle(aim_angle) * 32.0
-	var spawn_z := z_height + 14.0
+	var spawn_pos := global_position + Vector2.from_angle(aim_angle) * 30.0
+	var spawn_z := z_height + 28.0
 	var target_vz := 0.0
 	if is_instance_valid(locked_target):
-		var target_z := float(locked_target.get("z_height")) + 14.0
+		var target_z := float(locked_target.get("z_height")) + 20.0
 		var dist := maxf(24.0, global_position.distance_to(locked_target.global_position))
 		target_vz = (target_z - spawn_z) / (dist / spd)
 
@@ -353,8 +353,8 @@ func take_damage(amount: int, kb: Vector2 = Vector2.ZERO) -> void:
 func _draw() -> void:
 	if is_dead:
 		return
-	# Subtle aim direction indicator from mech center
-	var aim_origin := Vector2(0, -minf(z_height * 0.75, 52.0) - 22.0)
+	# Subtle aim direction indicator from gun/chest height
+	var aim_origin := Vector2(0, -minf(z_height * 0.75, 52.0) - 32.0)
 	var aim_dir := Vector2.from_angle(aim_angle)
 	draw_line(aim_origin + aim_dir * 22.0, aim_origin + aim_dir * 38.0, Color(0.22, 0.74, 0.97, 0.6), 2.0)
 	# Subtle soft-lock / auto-lock reticle on locked enemy

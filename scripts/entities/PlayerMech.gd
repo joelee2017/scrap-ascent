@@ -309,7 +309,7 @@ func _fire_weapon(arm: Dictionary) -> void:
 	var kb := float(arm["knockback"])
 	var col: Color = arm["color_accent"]
 
-	var spawn_pos := global_position + Vector2.from_angle(aim_angle) * 18.0
+	var spawn_pos := global_position + Vector2.from_angle(aim_angle) * 32.0
 	var spawn_z := z_height + 14.0
 	var target_vz := 0.0
 	if is_instance_valid(locked_target):

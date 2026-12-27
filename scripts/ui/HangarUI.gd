@@ -71,6 +71,15 @@ func _bind_slot_buttons(slot: String, pairs: Array) -> void:
 func _refresh_ui() -> void:
 	preview_mech.sync_from_gamestate()
 	preview_mech.facing = _facings[_preview_facing_idx]
+	match preview_mech.facing:
+		MechVisual.Facing.DOWN:
+			preview_mech.aim_angle = 0.35
+		MechVisual.Facing.RIGHT:
+			preview_mech.aim_angle = 0.0
+		MechVisual.Facing.UP:
+			preview_mech.aim_angle = -PI * 0.5
+		MechVisual.Facing.LEFT:
+			preview_mech.aim_angle = PI
 	preview_mech.is_hovering = (GameState.equipped["backpack"] == "jet_hover")
 	preview_mech.shield_active = (GameState.equipped["backpack"] == "shield")
 
@@ -163,7 +172,7 @@ func _setup_gamepad_navigation() -> void:
 
 func _on_rotate_pressed() -> void:
 	_preview_facing_idx = (_preview_facing_idx + 1) % _facings.size()
-	preview_mech.facing = _facings[_preview_facing_idx]
+	_refresh_ui()
 
 func _on_sortie_pressed() -> void:
 	get_tree().change_scene_to_file("res://scenes/BattleScene.tscn")

@@ -45,6 +45,7 @@ var _squash: Vector2 = Vector2.ONE
 var _tilt_rad: float = 0.0
 var _bob_y: float = 0.0
 var _was_jumping: bool = false
+var _muzzle_flash_timer: float = 0.0
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -134,6 +135,11 @@ func _process(delta: float) -> void:
 	_tilt_rad = lerpf(_tilt_rad, target_tilt, minf(1.0, 16.0 * delta))
 	_bob_y = lerpf(_bob_y, target_bob, minf(1.0, 16.0 * delta))
 
+	if is_shooting:
+		_muzzle_flash_timer = fmod(_anim_time, 1.0)
+	else:
+		_muzzle_flash_timer = 0.0
+
 	queue_redraw()
 
 func _draw() -> void:
@@ -155,6 +161,11 @@ func _draw() -> void:
 	var body_origin := Vector2(0, -visual_z + _bob_y * s)
 	var flip_x := -1.0 if facing == Facing.LEFT else 1.0
 	var tex: Texture2D = _sheets.get(_current_anim, _sheets.get("idle"))
+	var weapon_behind := sin(aim_angle) < -0.35
+
+	# Draw rotating weapon behind body when aiming UP
+	if weapon_behind:
+		_draw_rotating_weapon(body_origin, s, flip_x)
 
 	# Apply procedural tilt + squash/stretch + horizontal flip around ground/feet pivot
 	draw_set_transform(body_origin, _tilt_rad, Vector2(_squash.x * flip_x, _squash.y))
@@ -192,10 +203,6 @@ func _draw() -> void:
 	if leg_id == "slide_thruster":
 		_draw_slide_legs_layer(local_origin, s, 1.0)
 
-	# Layer 6: Swapped Weapon Overlay (Shrapnel Shotgun)
-	if arm_id == "shotgun":
-		_draw_shotgun_arm_layer(local_origin, s, 1.0)
-
 	# Active Shield Bubble Aura (semi-transparent <= 1.2x mech, thin outline)
 	if shield_active:
 		var pulse := 0.40 + 0.15 * sin(Time.get_ticks_msec() * 0.01)
@@ -209,6 +216,10 @@ func _draw() -> void:
 		draw_arc(local_origin + Vector2(0, -30 * s), ring_r, 0, TAU, 24, Color(1.0, 1.0, 1.0, 0.55 * hit_flash), 1.5)
 
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# Draw rotating weapon in front of body when aiming side/down
+	if not weapon_behind:
+		_draw_rotating_weapon(body_origin, s, flip_x)
 
 func _draw_shield_backpack_layer(origin: Vector2, s: float, flip_x: float) -> void:
 	# Fixed torso-center anchor offset for Shield Emitter Wings
@@ -247,6 +258,42 @@ func _draw_slide_legs_layer(origin: Vector2, s: float, flip_x: float) -> void:
 		draw_rect(Rect2(foot - Vector2(6 * s, 1 * s), Vector2(12 * s, 3 * s)), Color("#f97316"))
 		if is_sliding:
 			draw_circle(foot - Vector2(10 * flip_x * s, 0), 4.5 * s, Color(1.0, 0.55, 0.1, 0.85))
+
+func _draw_rotating_weapon(body_origin: Vector2, s: float, flip_x: float) -> void:
+	var aim_wrapped := wrapf(aim_angle, -PI, PI)
+	var aiming_right := absf(aim_wrapped) < PI * 0.5
+	var recoil := 4.0 * s * maxf(0.0, sin(_muzzle_flash_timer * PI)) if is_shooting else 0.0
+	var wep_pivot := body_origin + Vector2(7.0 * flip_x * s, -22.0 * s) - Vector2.from_angle(aim_angle) * recoil
+	var muzzle_dist := 34.0 * s
+
+	if arm_id == "shotgun" and _part_textures.has("arm_shotgun"):
+		var t: Texture2D = _part_textures["arm_shotgun"]
+		var wep_sz := 44.0 * s
+		var rot := (aim_angle - 0.66) if aiming_right else (aim_angle - PI + 0.66)
+		var sc := Vector2(1.0, 1.0) if aiming_right else Vector2(-1.0, 1.0)
+		draw_set_transform(wep_pivot, rot, sc)
+		draw_texture_rect(t, Rect2(-14.0 * s, -22.0 * s, wep_sz, wep_sz), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		muzzle_dist = 32.0 * s
+	elif _part_textures.has("arm_rifle"):
+		var t: Texture2D = _part_textures["arm_rifle"]
+		var wep_sz := 52.0 * s  # Larger, chunky readable rifle
+		var rot := aim_angle if aiming_right else (aim_angle - PI)
+		var sc := Vector2(-1.0, 1.0) if aiming_right else Vector2(1.0, 1.0)
+		draw_set_transform(wep_pivot, rot, sc)
+		# Grip in 48x48 is around (31, 28) -> normalized offset (-31/48, -28/48)
+		draw_texture_rect(t, Rect2(-31.0 / 48.0 * wep_sz, -27.0 / 48.0 * wep_sz, wep_sz, wep_sz), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		muzzle_dist = 34.0 * s
+	else:
+		_draw_shotgun_arm_layer(body_origin, s, flip_x)
+		return
+
+	# Crisp muzzle flash at actual gun barrel tip when shooting
+	if is_shooting and _muzzle_flash_timer < 0.55:
+		var tip := wep_pivot + Vector2.from_angle(aim_angle) * muzzle_dist
+		draw_circle(tip, 7.5 * s, Color(1.0, 0.65, 0.15, 0.85))
+		draw_circle(tip, 4.0 * s, Color(1.0, 0.96, 0.75, 0.95))
 
 func _draw_shotgun_arm_layer(origin: Vector2, s: float, flip_x: float) -> void:
 	# Fixed right-arm weapon mount anchor for Shrapnel Shotgun

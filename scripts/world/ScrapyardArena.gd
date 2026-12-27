@@ -31,8 +31,18 @@ var total_waves: int = 3
 var _active_enemies: int = 0
 var _player: PlayerMech = null
 
+var _tex_ground: Texture2D = null
+var _tex_cover: Texture2D = null
+var _tex_plat_blue: Texture2D = null
+var _tex_plat_rust: Texture2D = null
+
 func _ready() -> void:
 	add_to_group("arena")
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_tex_ground = load("res://assets/sprites/world/ground_tile.png")
+	_tex_cover = load("res://assets/sprites/world/cover_scrap.png")
+	_tex_plat_blue = load("res://assets/sprites/world/platform_blue.png")
+	_tex_plat_rust = load("res://assets/sprites/world/platform_rust.png")
 	_player = get_node_or_null("PlayerMech")
 	if _player:
 		_player.died.connect(_on_player_died)
@@ -141,48 +151,50 @@ func _on_player_died() -> void:
 	defeat.emit()
 
 func _draw() -> void:
-	# 1. Twilight Scrapyard Ground
-	draw_rect(ARENA_RECT, Color("#1f242d"))
-	# Subtle ground plates & grid
-	var tile := 120.0
-	for x in range(0, int(ARENA_RECT.size.x), int(tile)):
-		draw_line(Vector2(x, 0), Vector2(x, ARENA_RECT.size.y), Color(1, 1, 1, 0.04), 1.0)
-	for y in range(0, int(ARENA_RECT.size.y), int(tile)):
-		draw_line(Vector2(0, y), Vector2(ARENA_RECT.size.x, y), Color(1, 1, 1, 0.04), 1.0)
+	# 0. Outer Scrapyard Abyss
+	draw_rect(ARENA_RECT.grow(320.0), Color("#11131a"))
 
-	# Arena hazard boundary
-	draw_rect(ARENA_RECT, Color("#d97706"), false, 6.0)
-	draw_rect(ARENA_RECT.grow(-10), Color(0.95, 0.6, 0.1, 0.25), false, 2.0)
+	# 1. Tiled Pixel Scrapyard Ground (96x96 = 1.5x scale matching 64x64->96x96 mech)
+	draw_rect(ARENA_RECT, Color("#1e222c"))
+	if _tex_ground:
+		var tile_sz := 96.0
+		var cols := int(ceil(ARENA_RECT.size.x / tile_sz))
+		var rows := int(ceil(ARENA_RECT.size.y / tile_sz))
+		for gy in range(rows):
+			for gx in range(cols):
+				var tx := float(gx) * tile_sz
+				var ty := float(gy) * tile_sz
+				var tw := minf(tile_sz, ARENA_RECT.size.x - tx)
+				var th := minf(tile_sz, ARENA_RECT.size.y - ty)
+				draw_texture_rect_region(_tex_ground, Rect2(tx, ty, tw, th), Rect2(0, 0, tw / 1.5, th / 1.5))
 
-	# 2. Low Covers (2.5D extruded box)
+	# Arena industrial girder & hazard border + subtle corner neon accents
+	draw_rect(ARENA_RECT.grow(10.0), Color("#262230"), false, 16.0)
+	draw_rect(ARENA_RECT, Color("#f59e0b"), false, 4.0)
+	draw_rect(ARENA_RECT.grow(-6.0), Color("#14101a"), false, 2.0)
+	for corner in [Vector2(24, 24), Vector2(ARENA_RECT.size.x - 24, 24), Vector2(24, ARENA_RECT.size.y - 24), Vector2(ARENA_RECT.size.x - 24, ARENA_RECT.size.y - 24)]:
+		draw_rect(Rect2(corner - Vector2(6, 6), Vector2(12, 12)), Color("#38bdf8"))
+
+	# 2. Pixel-Art Low Covers
 	for c in covers:
 		var r: Rect2 = c["rect"]
 		var h: float = float(c["height"]) * 0.55
-		# Shadow
 		draw_rect(Rect2(r.position + Vector2(6, 6), r.size), Color(0, 0, 0, 0.35))
-		# Front face
-		draw_rect(r, Color("#4b5563"))
-		# Top face (offset up by h)
-		var top_r := Rect2(r.position - Vector2(0, h), r.size)
-		draw_rect(top_r, Color("#6b7280"))
-		draw_rect(top_r, Color("#111827"), false, 2.0)
-		# Hazard accent
-		draw_rect(Rect2(top_r.position + Vector2(6, 4), Vector2(top_r.size.x - 12, 5)), Color("#f59e0b"))
+		var draw_r := Rect2(r.position.x, r.position.y - h, r.size.x, r.size.y + h)
+		if _tex_cover:
+			draw_texture_rect(_tex_cover, draw_r, false)
+		else:
+			draw_rect(r, Color("#4b5563"))
 
-	# 3. High Platforms (Jumpable Containers, L1)
-	for p in platforms:
+	# 3. Pixel-Art High Platforms (Jumpable Containers, L1)
+	for idx in range(platforms.size()):
+		var p: Dictionary = platforms[idx]
 		var r: Rect2 = p["rect"]
 		var h: float = float(p["height"]) * 0.65
-		var col: Color = p["color"]
-		# Shadow
 		draw_rect(Rect2(r.position + Vector2(10, 10), r.size), Color(0, 0, 0, 0.42))
-		# Front vertical wall
-		draw_rect(r, col.darkened(0.35))
-		draw_rect(r, Color("#0f172a"), false, 2.0)
-		# Top walkable deck
-		var top_r := Rect2(r.position - Vector2(0, h), r.size)
-		draw_rect(top_r, col.lightened(0.12))
-		draw_rect(top_r, Color("#38bdf8"), false, 2.0)
-		# Corrugated container ribs
-		for rx in range(int(top_r.position.x) + 18, int(top_r.end.x) - 10, 22):
-			draw_line(Vector2(rx, top_r.position.y + 6), Vector2(rx, top_r.end.y - 6), Color(0, 0, 0, 0.18), 3.0)
+		var draw_r := Rect2(r.position.x, r.position.y - h, r.size.x, r.size.y + h)
+		var tex: Texture2D = _tex_plat_rust if idx == 1 else _tex_plat_blue
+		if tex:
+			draw_texture_rect(tex, draw_r, false)
+		else:
+			draw_rect(r, Color(p["color"]))

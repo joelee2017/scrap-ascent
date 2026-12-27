@@ -195,11 +195,12 @@ func _draw() -> void:
 
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Muzzle flash effect synced to actual shot trigger at horizontal barrel height
+	# Pixel-art muzzle flash synced to actual shot trigger at horizontal barrel height
 	if _muzzle_flash_timer > 0.0:
 		var flash_pos := body_origin + Vector2(0, -40 * s) + Vector2.from_angle(aim_angle) * 32.0 * s
-		draw_circle(flash_pos, 6.5 * s, Color(1.0, 0.65, 0.15, 0.8))
-		draw_circle(flash_pos, 3.5 * s, Color(1.0, 0.96, 0.75, 0.9))
+		draw_rect(Rect2(flash_pos - Vector2(6 * s, 6 * s), Vector2(12 * s, 12 * s)), Color("#14101a"))
+		draw_rect(Rect2(flash_pos - Vector2(5 * s, 5 * s), Vector2(10 * s, 10 * s)), Color("#f59e0b"))
+		draw_rect(Rect2(flash_pos - Vector2(3 * s, 3 * s), Vector2(6 * s, 6 * s)), Color("#fef9c3"))
 
 func _draw_ellipse(center: Vector2, radius: Vector2, color: Color) -> void:
 	var pts := PackedVector2Array()

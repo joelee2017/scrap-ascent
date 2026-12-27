@@ -26,6 +26,15 @@ func _ready() -> void:
 	$Root/EndPanel/VBox/Buttons/RetryBtn.pressed.connect(_retry)
 	$Root/EndPanel/VBox/Buttons/BackHangarBtn.pressed.connect(_go_hangar)
 
+	ScrapTheme.style_progress_bar(hp_bar, Color("#22c55e"))
+	ScrapTheme.style_progress_bar(energy_bar, Color("#38bdf8"))
+	ScrapTheme.style_progress_bar(boss_bar, Color("#d94e28"))
+	end_panel.add_theme_stylebox_override("panel", ScrapTheme.make_panel_style(Color("#1a1d26"), Color("#f59e0b"), 2))
+	ScrapTheme.style_button($Root/TopRight/TouchToggleBtn)
+	ScrapTheme.style_button($Root/TopRight/HangarBtn)
+	ScrapTheme.style_button($Root/EndPanel/VBox/Buttons/RetryBtn, Color("#fde047"), true)
+	ScrapTheme.style_button($Root/EndPanel/VBox/Buttons/BackHangarBtn)
+
 	InputManager.device_changed.connect(_on_device_changed)
 	_on_device_changed(InputManager.active_device)
 

@@ -43,9 +43,17 @@ func _ready() -> void:
 	GameState.loadout_changed.connect(_refresh_ui)
 
 	preview_mech.visual_scale = 2.6
+	_apply_industrial_theme()
 	_setup_gamepad_navigation()
 	_refresh_ui()
 	$MainLayout/Body/LeftPanel/ArmSlot/RifleBtn.call_deferred("grab_focus")
+
+func _apply_industrial_theme() -> void:
+	$Background.add_theme_stylebox_override("panel", ScrapTheme.make_panel_style(Color("#141720"), Color("#262230"), 0))
+	$MainLayout/Body/CenterPanel/PreviewStage.add_theme_stylebox_override("panel", ScrapTheme.make_panel_style(Color("#1b202b"), Color("#3e4452"), 2))
+	$MainLayout/TopBar/TitleLabel.modulate = Color("#f59e0b")
+	ScrapTheme.style_button($MainLayout/Body/CenterPanel/RotateBtn)
+	ScrapTheme.style_button($MainLayout/Body/RightPanel/SortieBtn, Color("#fde047"), true)
 
 func _bind_slot_buttons(slot: String, pairs: Array) -> void:
 	for pair in pairs:
@@ -123,7 +131,7 @@ func _update_stats_panel() -> void:
 		bar.value = r[1]
 		bar.show_percentage = false
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bar.modulate = r[3]
+		ScrapTheme.style_progress_bar(bar, r[3])
 		hbox.add_child(lbl)
 		hbox.add_child(bar)
 		stats_container.add_child(hbox)
@@ -149,6 +157,8 @@ func _setup_gamepad_navigation() -> void:
 
 	for b: Button in all_btns:
 		b.focus_mode = Control.FOCUS_ALL
+		if b != sortie_btn and b != rotate_btn:
+			ScrapTheme.style_button(b)
 		b.add_theme_stylebox_override("focus", focus_box)
 
 	for i in range(left_col.size()):

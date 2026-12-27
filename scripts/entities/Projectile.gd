@@ -74,10 +74,11 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	# Ground shadow
-	draw_circle(Vector2(0, 2), radius * 0.75, Color(0, 0, 0, 0.3))
-	# Projectile body at -z_height
+	# Pixel ground shadow
+	draw_rect(Rect2(-4, 0, 8, 4), Color(0, 0, 0, 0.35))
+	# Pixel projectile bolt at -z_height with 1px dark outline
 	var pos := Vector2(0, -z_height)
-	draw_circle(pos, radius + 2.0, Color(color.r, color.g, color.b, 0.35))
-	draw_circle(pos, radius, color)
-	draw_circle(pos, radius * 0.45, Color.WHITE)
+	var sz := radius * 1.6
+	draw_rect(Rect2(pos - Vector2(sz * 0.5 + 1.5, sz * 0.5 + 1.5), Vector2(sz + 3.0, sz + 3.0)), Color("#14101a"))
+	draw_rect(Rect2(pos - Vector2(sz * 0.5, sz * 0.5), Vector2(sz, sz)), color)
+	draw_rect(Rect2(pos - Vector2(sz * 0.25, sz * 0.25), Vector2(sz * 0.5, sz * 0.5)), Color("#fef9c3"))

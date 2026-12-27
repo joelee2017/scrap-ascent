@@ -31,7 +31,7 @@ var total_waves: int = 3
 var _active_enemies: int = 0
 var _player: PlayerMech = null
 
-var _tex_ground: Texture2D = null
+var _ground_variants: Array[Texture2D] = []
 var _tex_cover: Texture2D = null
 var _tex_plat_blue: Texture2D = null
 var _tex_plat_rust: Texture2D = null
@@ -39,7 +39,10 @@ var _tex_plat_rust: Texture2D = null
 func _ready() -> void:
 	add_to_group("arena")
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_tex_ground = load("res://assets/sprites/world/ground_tile.png")
+	for v in range(4):
+		var p := "res://assets/sprites/world/ground_tile_%d.png" % v
+		if ResourceLoader.exists(p):
+			_ground_variants.append(load(p))
 	_tex_cover = load("res://assets/sprites/world/cover_scrap.png")
 	_tex_plat_blue = load("res://assets/sprites/world/platform_blue.png")
 	_tex_plat_rust = load("res://assets/sprites/world/platform_rust.png")
@@ -154,9 +157,9 @@ func _draw() -> void:
 	# 0. Outer Scrapyard Abyss
 	draw_rect(ARENA_RECT.grow(320.0), Color("#11131a"))
 
-	# 1. Tiled Pixel Scrapyard Ground (96x96 = 1.5x scale matching 64x64->96x96 mech)
-	draw_rect(ARENA_RECT, Color("#1e222c"))
-	if _tex_ground:
+	# 1. Varied Pixel Scrapyard Ground (96x96 = 1.5x scale matching mech, non-repetitive)
+	draw_rect(ARENA_RECT, Color("#242631"))
+	if _ground_variants.size() > 0:
 		var tile_sz := 96.0
 		var cols := int(ceil(ARENA_RECT.size.x / tile_sz))
 		var rows := int(ceil(ARENA_RECT.size.y / tile_sz))
@@ -166,7 +169,9 @@ func _draw() -> void:
 				var ty := float(gy) * tile_sz
 				var tw := minf(tile_sz, ARENA_RECT.size.x - tx)
 				var th := minf(tile_sz, ARENA_RECT.size.y - ty)
-				draw_texture_rect_region(_tex_ground, Rect2(tx, ty, tw, th), Rect2(0, 0, tw / 1.5, th / 1.5))
+				var h_val := absi((gx * 73856093) ^ (gy * 19349663)) % 10
+				var v_idx := 0 if h_val < 6 else (1 + (h_val % (_ground_variants.size() - 1))) if _ground_variants.size() > 1 else 0
+				draw_texture_rect_region(_ground_variants[v_idx], Rect2(tx, ty, tw, th), Rect2(0, 0, tw / 1.5, th / 1.5))
 
 	# Arena industrial girder & hazard border + subtle corner neon accents
 	draw_rect(ARENA_RECT.grow(10.0), Color("#262230"), false, 16.0)

@@ -35,6 +35,15 @@ func _ready() -> void:
 	ScrapTheme.style_button($Root/EndPanel/VBox/Buttons/RetryBtn, Color("#fde047"), true)
 	ScrapTheme.style_button($Root/EndPanel/VBox/Buttons/BackHangarBtn)
 
+	# Industrial dark-steel backing frame for TopLeft status HUD
+	var tl_bg := Panel.new()
+	tl_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tl_bg.position = Vector2(10, 8)
+	tl_bg.size = Vector2(264, 96)
+	tl_bg.add_theme_stylebox_override("panel", ScrapTheme.make_panel_style(Color(0.08, 0.09, 0.13, 0.84), Color("#3e4452"), 2))
+	$Root.add_child(tl_bg)
+	$Root.move_child(tl_bg, 0)
+
 	InputManager.device_changed.connect(_on_device_changed)
 	_on_device_changed(InputManager.active_device)
 
